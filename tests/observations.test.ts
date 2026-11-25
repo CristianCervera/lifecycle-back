@@ -45,3 +45,30 @@ describe('observations & cycles', () => {
     expect((await request(app).get('/api/cycles').set('Authorization', 'Bearer bad')).status).toBe(401);
   });
 });
+
+describe('Basic Infertile Pattern (PBI)', () => {
+  it('is dry by default, can be changed by the user and by their instructor, and changes the chart', async () => {
+    const admin = await createAdmin();
+    const user = await createActiveUser(admin.token);
+    const auth = { Authorization: `Bearer ${user.token}` };
+    expect((await request(app).get('/api/charting').set(auth)).body.bip).toEqual({ sensation: 'DRY', mucus: 'NONE' });
+
+    await request(app).put('/api/observations/2026-04-01').set(auth).send({ bleeding: 'HEAVY' });
+    await request(app).put('/api/observations/2026-04-02').set(auth).send({ sensation: 'MOIST', mucus: 'STICKY' });
+    let cycles = await request(app).get('/api/cycles?today=2026-04-02').set(auth);
+    expect(cycles.body.cycles[0].days[1]).toMatchObject({ rule: 'CHANGE', stamp: 'WHITE' });
+
+    // The instructor sets a discharge BIP
+    const set = await request(app)
+      .put(`/api/admin/users/${user.id}/charting`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ bip: { sensation: 'MOIST', mucus: 'STICKY' } });
+    expect(set.status).toBe(200);
+    cycles = await request(app).get('/api/cycles?today=2026-04-02').set(auth);
+    expect(cycles.body.bip).toEqual({ sensation: 'MOIST', mucus: 'STICKY' });
+    expect(cycles.body.cycles[0].days[1]).toMatchObject({ rule: 'BIP_AVAILABLE', stamp: 'YELLOW' });
+
+    await request(app).put('/api/charting').set(auth).send({ bip: { sensation: 'DRY', mucus: 'NONE' } }).expect(200);
+    await request(app).put('/api/charting').set(auth).send({ bip: { sensation: 'SOAKED', mucus: 'NONE' } }).expect(400);
+  });
+});

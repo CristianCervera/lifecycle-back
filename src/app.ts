@@ -7,7 +7,7 @@ import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { adminRouter } from './modules/admin/routes.js';
 import { authRouter } from './modules/auth/routes.js';
 import { feedbackRouter } from './modules/feedback/routes.js';
-import { cyclesRouter, observationsRouter } from './modules/observations/routes.js';
+import { chartingRouter, cyclesRouter, observationsRouter } from './modules/observations/routes.js';
 import { internalRouter, pushRouter, remindersRouter } from './modules/reminders/routes.js';
 
 export function createApp() {
@@ -25,6 +25,7 @@ export function createApp() {
   app.use('/api/auth', authRouter);
   app.use('/api/observations', observationsRouter);
   app.use('/api/cycles', cyclesRouter);
+  app.use('/api/charting', chartingRouter);
   app.use('/api/feedback', feedbackRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/push', pushRouter);

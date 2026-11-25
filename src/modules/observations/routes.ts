@@ -4,6 +4,12 @@ import { authId, requireAuth } from '../../middleware/auth.js';
 import { parse } from '../../middleware/validate.js';
 import { isoDate } from '../schemas.js';
 import * as service from './service.js';
+import { getBip, setBip } from './charting.js';
+
+export const bipSchema = z.object({
+  sensation: z.enum(['DRY', 'MOIST', 'WET', 'SLIPPERY']),
+  mucus: z.enum(['NONE', 'STICKY', 'CREAMY', 'CLOUDY_STRETCHY', 'CLEAR_STRETCHY']),
+});
 
 export const observationSchema = z.object({
   bleeding: z.enum(['NONE', 'SPOTTING', 'LIGHT', 'MODERATE', 'HEAVY']).default('NONE'),
@@ -46,4 +52,17 @@ cyclesRouter.use(requireAuth);
 cyclesRouter.get('/', async (req, res) => {
   const q = parse(cyclesQuerySchema, req.query);
   res.json(await service.getCycles(authId(req), q.today, q.limit));
+});
+
+/** The user's Basic Infertile Pattern (PBI). */
+export const chartingRouter = Router();
+chartingRouter.use(requireAuth);
+
+chartingRouter.get('/', async (req, res) => {
+  res.json({ bip: await getBip(authId(req)) });
+});
+
+chartingRouter.put('/', async (req, res) => {
+  const body = parse(z.object({ bip: bipSchema }), req.body);
+  res.json({ bip: await setBip(authId(req), body.bip) });
 });
