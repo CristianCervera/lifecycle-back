@@ -35,6 +35,8 @@ const schema = z.object({
   SEED_ADMIN_PASSWORD: z.string().optional().transform((v) => (v ? v : undefined)),
   SEED_ADMIN_FIRST_NAME: z.string().default('Admin'),
   SEED_ADMIN_LAST_NAME: z.string().default(''),
+  /** One-off: deletes every user except this (active admin) email. Runs once per value. */
+  PURGE_USERS_EXCEPT: z.string().optional().transform((v) => (v ? v.trim().toLowerCase() : undefined)),
 });
 
 const parsed = schema.safeParse(process.env);

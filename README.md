@@ -56,6 +56,11 @@ El sitio estático reenvía `/api/*` a la API, así que la app y la API comparte
 - Abre `https://lifecycle-billings.onrender.com`, entra con el admin e invita a un usuario.
 - Si un nombre de servicio estaba ocupado, Render le añade un sufijo a la URL: actualiza en `render.yaml` el *rewrite* de `/api/*`, `APP_URL` y `CORS_ORIGINS` con las URLs reales y vuelve a sincronizar el Blueprint.
 
+### Borrar todas las cuentas menos una (mantenimiento puntual)
+En *Environment* de `lifecycle-billings-api` añade `PURGE_USERS_EXCEPT=<email de un admin activo>` y guarda (Render reinicia el servicio). Al arrancar se borran **todas las demás cuentas y sus datos** (observaciones, comentarios, sesiones). Es irreversible.
+- Si ese email no es de un administrador activo, se cancela sin borrar nada.
+- Se ejecuta una sola vez por valor: los reinicios posteriores no borran usuarios nuevos. Aun así, elimina la variable cuando veas en los logs `🧹 PURGE_USERS_EXCEPT: deleted …`.
+
 ### Plan gratuito: límites
 - La API se **duerme tras 15 min** sin tráfico; la primera petición tarda ~1 min en despertar.
 - La **base de datos gratuita caduca** al cabo de un tiempo (Render avisa por email). Para uso real pasa `lifecycle-db` y la API a un plan de pago (Basic-256mb y Starter).
