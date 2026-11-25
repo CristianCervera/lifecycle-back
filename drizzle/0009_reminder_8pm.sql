@@ -1,0 +1,1 @@
+ALTER TABLE "reminders" ALTER COLUMN "time" SET DEFAULT '20:00';

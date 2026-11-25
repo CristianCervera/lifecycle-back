@@ -5,7 +5,7 @@ import { isReminderDue, localNow } from '../../domain/reminders.js';
 import { getPushSender, type PushPayload } from '../../lib/push.js';
 import { chartUserId } from '../couples/service.js';
 
-const DEFAULTS = { enabled: false, time: '21:00', timeZone: 'Europe/Madrid' };
+const DEFAULTS = { enabled: false, time: '20:00', timeZone: 'Europe/Madrid' };
 
 const texts: Record<Locale, { reminder: Omit<PushPayload, 'url'>; test: Omit<PushPayload, 'url'> }> = {
   es: {
