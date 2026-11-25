@@ -1,15 +1,15 @@
-import { and, count, desc, eq, gte, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, ne, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
 import { observations, users, type Locale, type Role, type User } from '../../db/schema.js';
-import { buildCycles } from '../../domain/billings.js';
+import { buildCycles, type ObservationInput } from '../../domain/billings.js';
 import { addDays, todayIso } from '../../domain/dates.js';
 import { invitationEmail } from '../../emails/templates.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { getMailer } from '../../lib/mailer.js';
 import { findUserByEmail, findUserById } from '../auth/service.js';
-import { listObservations } from '../observations/service.js';
+import { toObservationInput } from '../observations/service.js';
 import { issueToken, revokeTokens } from '../tokens.js';
 import { toPublicUser } from '../users.js';
 
@@ -203,32 +203,40 @@ export async function listUsers(actorId: string, filters: { role?: 'USER' | 'ADM
     )
     .orderBy(desc(users.createdAt));
 
-  return Promise.all(
-    rows.map(async (row) => {
-      const u = row.user;
-      let currentCycle: { startDate: string; day: number; peakDate: string | null; todayStamp: string | null } | null = null;
-      if (u.role === 'USER' && row.lastObservation) {
-        // Only the last ~4 months are needed to know the current cycle.
-        const recent = await listObservations(u.id, { from: addDays(today, -120) });
-        const cycle = buildCycles(recent, today).at(-1);
-        if (cycle) {
-          currentCycle = {
+  // Current cycle of every listed USER with ONE query (last ~4 months are enough).
+  const charting = rows.filter((r) => r.user.role === 'USER' && r.lastObservation).map((r) => r.user.id);
+  const recent = charting.length
+    ? await db
+        .select()
+        .from(observations)
+        .where(and(inArray(observations.userId, charting), gte(observations.date, addDays(today, -120))))
+        .orderBy(asc(observations.date))
+    : [];
+  const byUser = new Map<string, ObservationInput[]>();
+  for (const o of recent) {
+    const list = byUser.get(o.userId) ?? [];
+    list.push(toObservationInput(o));
+    byUser.set(o.userId, list);
+  }
+
+  return rows.map((row) => {
+    const u = row.user;
+    const cycle = buildCycles(byUser.get(u.id) ?? [], today).at(-1);
+    return {
+      ...toPublicUser(u),
+      lastObservation: row.lastObservation ?? null,
+      currentCycle: cycle
+        ? {
             startDate: cycle.startDate,
             day: cycle.length,
             peakDate: cycle.peakDate,
             todayStamp: cycle.days.find((d) => d.date === today)?.stamp ?? null,
-          };
-        }
-      }
-      return {
-        ...toPublicUser(u),
-        lastObservation: row.lastObservation ?? null,
-        currentCycle,
-        instructor: row.instructor?.id ? row.instructor : null,
-        assignedUsers: u.role === 'ADMIN' ? Number(row.assignedUsers ?? 0) : null,
-      };
-    }),
-  );
+          }
+        : null,
+      instructor: row.instructor?.id ? row.instructor : null,
+      assignedUsers: u.role === 'ADMIN' ? Number(row.assignedUsers ?? 0) : null,
+    };
+  });
 }
 
 /** Accounts that can be assigned as instructor (superadmin only). */
