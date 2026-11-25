@@ -5,7 +5,8 @@ import { parse } from '../../middleware/validate.js';
 import { findUserById } from '../auth/service.js';
 import * as feedback from '../feedback/service.js';
 import * as observations from '../observations/service.js';
-import { cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
+import { bipSchema, cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
+import { getBip, setBip } from '../observations/charting.js';
 import { email, isoDate, locale, name, uuid } from '../schemas.js';
 import { toPublicUser } from '../users.js';
 import * as admin from './service.js';
@@ -90,6 +91,18 @@ adminRouter.get('/users/:id/cycles', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
   const q = parse(cyclesQuerySchema, req.query);
   res.json(await observations.getCycles(user.id, q.today, q.limit));
+});
+
+adminRouter.get('/users/:id/charting', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  res.json({ bip: await getBip(user.id) });
+});
+
+/** The instructor helps identify the user's Basic Infertile Pattern. */
+adminRouter.put('/users/:id/charting', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  const body = parse(z.object({ bip: bipSchema }), req.body);
+  res.json({ bip: await setBip(user.id, body.bip) });
 });
 
 adminRouter.get('/users/:id/feedback', async (req, res) => {

@@ -10,6 +10,7 @@ import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { getMailer } from '../../lib/mailer.js';
 import { findUserByEmail, findUserById } from '../auth/service.js';
 import { toObservationInput } from '../observations/service.js';
+import { getBips } from '../observations/charting.js';
 import { issueToken, revokeTokens } from '../tokens.js';
 import { toPublicUser } from '../users.js';
 
@@ -212,6 +213,7 @@ export async function listUsers(actorId: string, filters: { role?: 'USER' | 'ADM
         .where(and(inArray(observations.userId, charting), gte(observations.date, addDays(today, -120))))
         .orderBy(asc(observations.date))
     : [];
+  const bips = await getBips(charting);
   const byUser = new Map<string, ObservationInput[]>();
   for (const o of recent) {
     const list = byUser.get(o.userId) ?? [];
@@ -221,7 +223,7 @@ export async function listUsers(actorId: string, filters: { role?: 'USER' | 'ADM
 
   return rows.map((row) => {
     const u = row.user;
-    const cycle = buildCycles(byUser.get(u.id) ?? [], today).at(-1);
+    const cycle = buildCycles(byUser.get(u.id) ?? [], today, bips.get(u.id)).at(-1);
     return {
       ...toPublicUser(u),
       lastObservation: row.lastObservation ?? null,

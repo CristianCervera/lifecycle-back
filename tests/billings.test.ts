@@ -36,7 +36,7 @@ describe('buildCycles', () => {
     expect(stamps).toEqual(['RED', 'RED', 'GREEN', 'WHITE', 'WHITE', 'WHITE', 'WHITE', 'WHITE', 'WHITE', 'GREEN']);
     expect(cycle!.days.map((d) => d.peakCount)).toEqual([null, null, null, null, null, null, 1, 2, 3, null]);
     expect(cycle!.days[9]!.fertility).toBe('INFERTILE');
-    expect(cycle!.days[2]!.fertility).toBe('DRY');
+    expect(cycle!.days[2]!.fertility).toBe('BIP');
     expect(cycle!.days[3]!.fertility).toBe('POSSIBLY_FERTILE');
     expect(cycle!.days[4]!.fertility).toBe('FERTILE');
   });

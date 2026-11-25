@@ -158,3 +158,13 @@ export const appConfig = pgTable('app_config', {
 
 export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
 export type Reminder = typeof reminders.$inferSelect;
+
+/** Charting profile: the user's Basic Infertile Pattern (BIP / PBI), set by the user or their instructor. */
+export const chartingProfiles = pgTable('charting_profiles', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  bipSensation: sensationEnum('bip_sensation').notNull().default('DRY'),
+  bipMucus: mucusEnum('bip_mucus').notNull().default('NONE'),
+  ...timestamps,
+});

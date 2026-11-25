@@ -3,6 +3,7 @@ import { db } from '../../db/client.js';
 import { observations, type Observation } from '../../db/schema.js';
 import { buildCycles, computeStats, type ObservationInput } from '../../domain/billings.js';
 import { addDays, todayIso } from '../../domain/dates.js';
+import { getBip } from './charting.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 
 export type ObservationData = Omit<ObservationInput, 'date'>;
@@ -54,7 +55,8 @@ export async function deleteObservation(userId: string, date: string) {
 }
 
 export async function getCycles(userId: string, today = todayIso(), limit?: number) {
-  const all = buildCycles(await listObservations(userId), today);
+  const bip = await getBip(userId);
+  const all = buildCycles(await listObservations(userId), today, bip);
   const cycles = all.reverse();
-  return { cycles: limit ? cycles.slice(0, limit) : cycles, stats: computeStats(cycles) };
+  return { cycles: limit ? cycles.slice(0, limit) : cycles, stats: computeStats(cycles), bip };
 }
