@@ -115,3 +115,10 @@ export type Locale = (typeof localeEnum.enumValues)[number];
 export type Bleeding = (typeof bleedingEnum.enumValues)[number];
 export type Sensation = (typeof sensationEnum.enumValues)[number];
 export type Mucus = (typeof mucusEnum.enumValues)[number];
+
+/** One-off maintenance tasks already executed (so they never run twice). */
+export const maintenanceRuns = pgTable('maintenance_runs', {
+  key: varchar('key', { length: 255 }).primaryKey(),
+  details: text('details'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
