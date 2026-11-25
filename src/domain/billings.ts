@@ -19,6 +19,11 @@
  * Peak Rule: the Peak is the last day of slippery sensation (recognised the next day).
  *  Count 3 days after it (P+1, P+2, P+3); from the 4th day, infertile until the next period.
  *
+ * Menstruation: only bleeding that follows a Peak (after P+3) is a menstruation and starts a new
+ * cycle. Bleeding not preceded by a Peak keeps the cycle in its pre-ovulatory phase: it may be due
+ * to high oestrogen and is treated as a change (Early Day Rule 3). Exceptions: the first recorded
+ * cycle (its Peak may predate the chart) and a bleeding explicitly marked as a new cycle.
+ *
  * Stamps: RED bleeding · SPOTTING · GREEN dry BIP · YELLOW discharge BIP / post-peak discharge ·
  *         WHITE change / fertile mucus · NONE not recorded.
  *
@@ -54,6 +59,8 @@ export interface ObservationInput {
   notes?: string | null;
   /** Stamp chosen by the woman (overrides the suggested one). */
   symbol?: SymbolCode | null;
+  /** Marked by hand as the first day of a period (e.g. the Peak was not recorded). */
+  startsCycle?: boolean;
 }
 
 /**
@@ -111,6 +118,7 @@ export type RuleCode =
   | 'BIP_AVAILABLE' // Early Day Rule 2
   | 'BIP_ALTERNATE_WAIT' // Early Day Rule 2: intercourse yesterday → wait one day
   | 'CHANGE' // Early Day Rule 3: point of change
+  | 'BLEEDING_CHANGE' // Early Day Rule 3: bleeding not preceded by a Peak (not a menstruation)
   | 'CHANGE_COUNT' // Early Day Rule 4: count 1-2-3 after the change
   | 'PEAK_SIGN' // most fertile sign, Peak not confirmed yet
   | 'PEAK' // Peak day (confirmed)
@@ -212,6 +220,7 @@ const FERTILITY: Record<RuleCode, Fertility> = {
   BIP_AVAILABLE: 'BIP',
   BIP_ALTERNATE_WAIT: 'BIP',
   CHANGE: 'POSSIBLY_FERTILE',
+  BLEEDING_CHANGE: 'POSSIBLY_FERTILE',
   CHANGE_COUNT: 'POSSIBLY_FERTILE',
   PEAK_SIGN: 'FERTILE',
   PEAK: 'FERTILE',
@@ -279,7 +288,7 @@ function interpret(raw: { date: string; observation: ObservationInput | null }[]
       phase = 'PRE_PEAK';
       if (o.bleeding !== 'NONE' || !matchesBip(o, bip)) {
         // ---- Early Day Rule 3: point of change (mucus, wetness or bleeding) ----
-        rule = isPeakType(o) && o.bleeding === 'NONE' ? 'PEAK_SIGN' : 'CHANGE';
+        rule = isPeakType(o) && o.bleeding === 'NONE' ? 'PEAK_SIGN' : isMenstrual(o.bleeding) ? 'BLEEDING_CHANGE' : 'CHANGE';
         stamp = isMenstrual(o.bleeding) ? 'RED' : o.bleeding === 'SPOTTING' ? 'SPOTTING' : 'WHITE';
         countdown = 0;
       } else if (countdown !== null) {
@@ -312,14 +321,30 @@ export function buildCycles(input: ObservationInput[], today: string, bip: Bip =
   const observations = [...input].sort((a, b) => a.date.localeCompare(b.date));
   const byDate = new Map(observations.map((o) => [o.date, o]));
 
-  const starts: { date: string; incomplete: boolean }[] = [];
+  const first = observations[0]!;
+  const starts: { date: string; incomplete: boolean }[] = [{ date: first.date, incomplete: !isMenstrual(first.bleeding) }];
+
+  /** Peak of the cycle that started at `start`, looking only at days before `until`. */
+  const peakBefore = (start: string, until: string) => {
+    const days = Array.from({ length: diffDays(until, start) }, (_, i) => {
+      const date = addDays(start, i);
+      return { date, observation: byDate.get(date) ?? null };
+    });
+    return detectPeak(days);
+  };
+
   for (const o of observations) {
     if (!isMenstrual(o.bleeding)) continue;
     const prev = byDate.get(addDays(o.date, -1));
-    if (!prev || !isMenstrual(prev.bleeding)) starts.push({ date: o.date, incomplete: false });
+    if (prev && isMenstrual(prev.bleeding)) continue; // same bleeding episode
+    const current = starts.at(-1)!;
+    if (o.date === current.date) continue;
+    const peak = peakBefore(current.date, o.date);
+    const afterPeak = !!peak && diffDays(o.date, peak.date) > 3;
+    // In the first recorded cycle the Peak may predate the chart: its first bleed is accepted.
+    const firstUnknownCycle = starts.length === 1 && current.incomplete;
+    if (o.startsCycle || afterPeak || firstUnknownCycle) starts.push({ date: o.date, incomplete: false });
   }
-  const first = observations[0]!;
-  if (starts.length === 0 || starts[0]!.date > first.date) starts.unshift({ date: first.date, incomplete: true });
 
   const lastObservation = observations.at(-1)!.date;
   return starts.map((start, index) => {

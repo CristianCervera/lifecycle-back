@@ -6,7 +6,9 @@ describe('Billings rules engine', () => {
   for (const s of scenarios) {
     it(s.name, () => {
       const { observations, today } = toObservations(s.days);
-      const days = buildCycles(observations as ObservationInput[], today, s.bip ?? DRY_BIP).flatMap((c) => c.days);
+      const cycles = buildCycles(observations as ObservationInput[], today, s.bip ?? DRY_BIP);
+      if (s.cycles !== undefined) expect(cycles).toHaveLength(s.cycles);
+      const days = cycles.flatMap((c) => c.days);
       expect(days.map((d) => d.rule).join(' ')).toBe(s.rules);
       if (s.stamps) expect(days.map((d) => STAMP_CODES[d.stamp]).join(' ')).toBe(s.stamps);
       if (s.symbols) expect(days.map((d) => d.symbol ?? '-').join(' ')).toBe(s.symbols);

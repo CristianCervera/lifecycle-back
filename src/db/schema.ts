@@ -99,6 +99,8 @@ export const observations = pgTable(
     /** What she felt / saw, in her own words (as the method recommends). */
     sensationText: varchar('sensation_text', { length: 200 }),
     mucusText: varchar('mucus_text', { length: 200 }),
+    /** Marked by hand as the first day of a period (only bleeding after a Peak starts a cycle otherwise). */
+    startsCycle: boolean('starts_cycle').notNull().default(false),
     /** Chart symbol chosen by the woman (null = the one suggested by the rules). */
     symbol: varchar('symbol', { length: 32 }),
     ...timestamps,
