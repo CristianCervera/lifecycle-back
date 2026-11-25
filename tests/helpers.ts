@@ -10,14 +10,16 @@ export const outbox: MailMessage[] = [];
 setMailer({ send: async (m) => void outbox.push(m) });
 
 let seq = 0;
-export async function createAdmin(password = 'Admin1234') {
-  const email = `admin${++seq}@test.dev`;
+export const createSuperadmin = (password = 'Admin1234') => createAdmin(password, 'SUPERADMIN');
+
+export async function createAdmin(password = 'Admin1234', role: 'ADMIN' | 'SUPERADMIN' = 'ADMIN') {
+  const email = `${role.toLowerCase()}${++seq}@test.dev`;
   await db.insert(users).values({
     email,
     passwordHash: await hashPassword(password),
     firstName: 'Ana',
     lastName: 'Instructora',
-    role: 'ADMIN',
+    role,
     status: 'ACTIVE',
   });
   const res = await request(app).post('/api/auth/login').send({ email, password });

@@ -8,7 +8,7 @@ Frontend: [`lifecycle`](https://github.com/CristianCervera/lifecycle).
 ```bash
 npm install
 cp .env.example .env          # ajusta secretos / SMTP
-npm run db:seed               # aplica migraciones y crea el administrador (SEED_ADMIN_*)
+npm run db:seed               # aplica migraciones y crea el superadmin (SEED_ADMIN_*)
 npm run dev                   # http://localhost:4000
 ```
 
@@ -46,7 +46,7 @@ El sitio estático reenvía `/api/*` a la API, así que la app y la API comparte
 1. Fusiona el código en `main` en **los dos** repos (Render despliega desde `main`).
 2. En render.com: **New → Blueprint**, conecta GitHub y da acceso a `lifecycle` y `lifecycle-back`. Elige `lifecycle-back`.
 3. Render pedirá los valores marcados como secretos:
-   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (mín. 8 caracteres), `SEED_ADMIN_FIRST_NAME` → el administrador, que se crea solo al arrancar. Si más adelante cambias `SEED_ADMIN_EMAIL`, en el siguiente arranque se crea un administrador nuevo con ese email (el anterior sigue existiendo y la contraseña de un admin ya creado nunca se sobrescribe).
+   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (mín. 8 caracteres), `SEED_ADMIN_FIRST_NAME` → el **superadmin**, que se crea solo al arrancar (o se promociona si ya existía como administrador). La contraseña de una cuenta existente nunca se sobrescribe.
    - `SMTP_PASS` → la API key de Resend.
    - `MAIL_FROM` → p. ej. `Lifecycle <no-reply@tudominio.com>` (dominio verificado en Resend).
 4. **Apply**. Los secretos JWT se generan automáticamente y las migraciones se aplican en cada arranque.
@@ -56,11 +56,6 @@ El sitio estático reenvía `/api/*` a la API, así que la app y la API comparte
 - Abre `https://lifecycle-billings.onrender.com`, entra con el admin e invita a un usuario.
 - Si un nombre de servicio estaba ocupado, Render le añade un sufijo a la URL: actualiza en `render.yaml` el *rewrite* de `/api/*`, `APP_URL` y `CORS_ORIGINS` con las URLs reales y vuelve a sincronizar el Blueprint.
 
-### Borrar todas las cuentas menos una (mantenimiento puntual)
-En *Environment* de `lifecycle-billings-api` añade `PURGE_USERS_EXCEPT=<email de un admin activo>` y guarda (Render reinicia el servicio). Al arrancar se borran **todas las demás cuentas y sus datos** (observaciones, comentarios, sesiones). Es irreversible.
-- Si ese email no es de un administrador activo, se cancela sin borrar nada.
-- Se ejecuta una sola vez por valor: los reinicios posteriores no borran usuarios nuevos. Aun así, elimina la variable cuando veas en los logs `🧹 PURGE_USERS_EXCEPT: deleted …`.
-
 ### Plan gratuito: límites
 - La API se **duerme tras 15 min** sin tráfico; la primera petición tarda ~1 min en despertar.
 - La **base de datos gratuita caduca** al cabo de un tiempo (Render avisa por email). Para uso real pasa `lifecycle-db` y la API a un plan de pago (Basic-256mb y Starter).
@@ -68,10 +63,17 @@ En *Environment* de `lifecycle-billings-api` añade `PURGE_USERS_EXCEPT=<email d
 
 ## Roles y flujo de alta
 
-- **ADMIN** (instructor): crea usuarios desde su panel, ve solo a *sus* usuarios asignados, revisa sus gráficas, les deja comentarios y puede desactivarlos o eliminarlos.
-- **USER**: registra sus observaciones diarias y ve su gráfica.
+| Rol | Qué puede hacer |
+| --- | --- |
+| **SUPERADMIN** | CRUD completo de todos los administradores y usuarios: crear (invitar), ver, editar (nombre, email, idioma, estado, **rol** e **instructor** asignado) y eliminar. Es la cuenta de `SEED_ADMIN_EMAIL`. |
+| **ADMIN** (instructor del método) | CRUD completo **solo de sus usuarios**: invitarlos, ver su gráfica, comentarla, editarlos, desactivarlos y eliminarlos. |
+| **USER** | Registra sus observaciones, ve su gráfica, descarga sus datos y puede eliminar su cuenta. |
 
-No hay registro público. El admin crea la cuenta (`PENDING`) → se envía un correo con un enlace de un solo uso (`/invite/:token`, caduca en `INVITATION_TTL_HOURS`) → el usuario elige contraseña y la cuenta pasa a `ACTIVE`.
+- Al eliminar o degradar a un administrador, sus usuarios quedan sin instructor para que el superadmin los reasigne.
+- Si cambias el email de un usuario pendiente, se le envía una nueva invitación.
+- Si `SEED_ADMIN_EMAIL` apunta a un administrador existente, al arrancar se promociona a superadmin (conserva su contraseña).
+
+No hay registro público. Un superadmin o administrador crea la cuenta (`PENDING`) → se envía un correo con un enlace de un solo uso (`/invite/:token`, caduca en `INVITATION_TTL_HOURS`) → el usuario elige contraseña y la cuenta pasa a `ACTIVE`.
 
 ## Autenticación
 
@@ -101,11 +103,12 @@ No hay registro público. El admin crea la cuenta (`PENDING`) → se envía un c
 | PUT / DELETE | `/api/observations/:date` | USER |
 | GET | `/api/cycles?today&limit` | USER |
 | GET · POST | `/api/feedback` · `/api/feedback/:id/read` | USER |
-| GET | `/api/admin/stats` · `/api/admin/users` | ADMIN |
-| POST | `/api/admin/users` (invitar) | ADMIN |
-| GET / PATCH / DELETE | `/api/admin/users/:id` | ADMIN |
-| POST | `/api/admin/users/:id/resend-invitation` | ADMIN |
-| GET | `/api/admin/users/:id/observations` · `/cycles` | ADMIN |
-| GET / POST | `/api/admin/users/:id/feedback` · DELETE `/api/admin/feedback/:id` | ADMIN |
+| GET | `/api/admin/stats` · `/api/admin/users?role&adminId` | ADMIN, SUPERADMIN |
+| GET | `/api/admin/instructors` | SUPERADMIN |
+| POST | `/api/admin/users` (invitar) | ADMIN, SUPERADMIN |
+| GET / PATCH / DELETE | `/api/admin/users/:id` | ADMIN, SUPERADMIN |
+| POST | `/api/admin/users/:id/resend-invitation` | ADMIN, SUPERADMIN |
+| GET | `/api/admin/users/:id/observations` · `/cycles` | ADMIN, SUPERADMIN |
+| GET / POST | `/api/admin/users/:id/feedback` · DELETE `/api/admin/feedback/:id` | ADMIN, SUPERADMIN |
 
 Errores: `{ "error": { "code": "INVALID_CREDENTIALS", "details"?: … } }` — el frontend traduce el `code`.

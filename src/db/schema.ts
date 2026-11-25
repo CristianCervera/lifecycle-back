@@ -13,7 +13,8 @@ import {
   type AnyPgColumn,
 } from 'drizzle-orm/pg-core';
 
-export const roleEnum = pgEnum('role', ['USER', 'ADMIN']);
+/** SUPERADMIN manages everyone; ADMIN is the Billings instructor of their users; USER charts. */
+export const roleEnum = pgEnum('role', ['USER', 'ADMIN', 'SUPERADMIN']);
 export const userStatusEnum = pgEnum('user_status', ['PENDING', 'ACTIVE', 'DISABLED']);
 export const localeEnum = pgEnum('locale', ['en', 'es']);
 export const tokenTypeEnum = pgEnum('token_type', ['INVITATION', 'PASSWORD_RESET', 'REFRESH']);
@@ -116,9 +117,3 @@ export type Bleeding = (typeof bleedingEnum.enumValues)[number];
 export type Sensation = (typeof sensationEnum.enumValues)[number];
 export type Mucus = (typeof mucusEnum.enumValues)[number];
 
-/** One-off maintenance tasks already executed (so they never run twice). */
-export const maintenanceRuns = pgTable('maintenance_runs', {
-  key: varchar('key', { length: 255 }).primaryKey(),
-  details: text('details'),
-  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-});
