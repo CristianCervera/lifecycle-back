@@ -1,26 +1,10 @@
-import 'dotenv/config';
-import bcrypt from 'bcryptjs';
-import { sql } from 'drizzle-orm';
-import { closeDb, db, getDb } from './client.js';
-import { users } from './schema.js';
-
-/** Creates the first administrator so somebody can start inviting users. */
-const email = process.env.SEED_ADMIN_EMAIL ?? 'admin@lifecycle.app';
-const password = process.env.SEED_ADMIN_PASSWORD ?? 'ChangeMe123!';
+import { env } from '../config/env.js';
+import { closeDb, getDb } from './client.js';
+import { ensureInitialAdmin } from './bootstrap.js';
 
 await getDb().migrate();
-const existing = await db.select().from(users).where(sql`lower(${users.email}) = ${email.toLowerCase()}`);
-if (existing.length > 0) {
-  console.log(`ℹ️  Admin ${email} already exists`);
-} else {
-  await db.insert(users).values({
-    email: email.toLowerCase(),
-    passwordHash: await bcrypt.hash(password, 12),
-    firstName: process.env.SEED_ADMIN_FIRST_NAME ?? 'Admin',
-    lastName: process.env.SEED_ADMIN_LAST_NAME ?? 'Lifecycle',
-    role: 'ADMIN',
-    status: 'ACTIVE',
-  });
-  console.log(`✅ Admin created: ${email}`);
-}
+const created = await ensureInitialAdmin();
+if (created) console.log(`✅ Admin created: ${created}`);
+else if (!env.SEED_ADMIN_EMAIL || !env.SEED_ADMIN_PASSWORD) console.log('ℹ️  Set SEED_ADMIN_EMAIL and SEED_ADMIN_PASSWORD to create the first admin');
+else console.log('ℹ️  An admin already exists, nothing to do');
 await closeDb();

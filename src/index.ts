@@ -1,10 +1,14 @@
 import { env } from './config/env.js';
 import { closeDb, getDb } from './db/client.js';
+import { ensureInitialAdmin } from './db/bootstrap.js';
 import { createApp } from './app.js';
 
 await getDb().migrate();
+const admin = await ensureInitialAdmin();
+if (admin) console.log(`👤 Initial admin created: ${admin}`);
+
 const server = createApp().listen(env.PORT, () => {
-  console.log(`🌿 Lifecycle API listening on http://localhost:${env.PORT}`);
+  console.log(`🌿 Lifecycle API listening on port ${env.PORT} (${env.NODE_ENV})`);
 });
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
