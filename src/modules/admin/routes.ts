@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { z } from 'zod';
 import { authId, requireAuth, requireRole } from '../../middleware/auth.js';
 import { parse } from '../../middleware/validate.js';
+import { findUserById } from '../auth/service.js';
 import * as feedback from '../feedback/service.js';
 import * as observations from '../observations/service.js';
 import { cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
@@ -10,7 +11,7 @@ import { toPublicUser } from '../users.js';
 import * as admin from './service.js';
 
 export const adminRouter = Router();
-adminRouter.use(requireAuth, requireRole('ADMIN'));
+adminRouter.use(requireAuth, requireRole('ADMIN', 'SUPERADMIN'));
 
 const todayQuery = z.object({ today: isoDate.optional() });
 
@@ -20,8 +21,15 @@ adminRouter.get('/stats', async (req, res) => {
 });
 
 adminRouter.get('/users', async (req, res) => {
-  const { today } = parse(todayQuery, req.query);
-  res.json({ users: await admin.listUsers(authId(req), today) });
+  const q = parse(
+    z.object({ today: isoDate.optional(), role: z.enum(['USER', 'ADMIN']).optional(), adminId: uuid.optional() }),
+    req.query,
+  );
+  res.json({ users: await admin.listUsers(authId(req), { role: q.role, adminId: q.adminId }, q.today) });
+});
+
+adminRouter.get('/instructors', async (req, res) => {
+  res.json({ instructors: await admin.listInstructors(authId(req)) });
 });
 
 adminRouter.post('/users', async (req, res) => {
@@ -31,16 +39,21 @@ adminRouter.post('/users', async (req, res) => {
       firstName: name,
       lastName: z.string().trim().max(100).optional(),
       locale: locale.default('es'),
-      role: z.enum(['USER', 'ADMIN']).default('USER'),
+      role: z.enum(['USER', 'ADMIN']).optional(),
+      adminId: uuid.nullish(),
     }),
     req.body,
   );
-  res.status(201).json(await admin.inviteUser(authId(req), body));
+  res.status(201).json(await admin.createUser(authId(req), body));
 });
 
 adminRouter.get('/users/:id', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  res.json({ user: toPublicUser(user) });
+  const instructor = user.adminId ? await findUserById(user.adminId) : undefined;
+  res.json({
+    user: toPublicUser(user),
+    instructor: instructor ? { id: instructor.id, firstName: instructor.firstName, lastName: instructor.lastName } : null,
+  });
 });
 
 adminRouter.patch('/users/:id', async (req, res) => {
@@ -49,11 +62,14 @@ adminRouter.patch('/users/:id', async (req, res) => {
       status: z.enum(['ACTIVE', 'DISABLED']).optional(),
       firstName: name.optional(),
       lastName: z.string().trim().max(100).optional(),
+      email: email.optional(),
       locale: locale.optional(),
+      role: z.enum(['USER', 'ADMIN']).optional(),
+      adminId: uuid.nullable().optional(),
     }),
     req.body,
   );
-  res.json({ user: await admin.updateUser(authId(req), parse(uuid, req.params.id), body) });
+  res.json(await admin.updateUser(authId(req), parse(uuid, req.params.id), body));
 });
 
 adminRouter.delete('/users/:id', async (req, res) => {

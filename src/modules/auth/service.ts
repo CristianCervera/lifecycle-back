@@ -142,8 +142,8 @@ export async function deleteOwnAccount(userId: string, password: string) {
   if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
     throw badRequest('INVALID_CURRENT_PASSWORD');
   }
-  // Administrators supervise other people: their account is removed by another admin.
-  if (user.role === 'ADMIN') throw forbidden('ADMIN_CANNOT_SELF_DELETE');
+  // Administrators supervise other people: their account is removed by a superadmin.
+  if (user.role !== 'USER') throw forbidden('ADMIN_CANNOT_SELF_DELETE');
   await db.delete(users).where(eq(users.id, userId)); // observations, tokens and feedback cascade
 }
 
