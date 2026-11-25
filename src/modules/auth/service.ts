@@ -105,7 +105,12 @@ export async function requestPasswordReset(email: string) {
     url: `${env.APP_URL}/reset-password/${token}`,
     ttlMinutes: env.PASSWORD_RESET_TTL_MINUTES,
   });
-  await getMailer().send({ to: user.email, ...mail });
+  try {
+    await getMailer().send({ to: user.email, ...mail });
+  } catch (err) {
+    // Same response either way (no account enumeration); the failure is only logged.
+    console.error(`✉️  Password reset email to ${user.email} failed:`, err);
+  }
 }
 
 export async function resetPassword(token: string, password: string) {

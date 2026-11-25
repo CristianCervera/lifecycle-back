@@ -24,6 +24,7 @@ const schema = z.object({
   SMTP_SECURE: bool,
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
+  RESEND_API_KEY: z.string().optional().transform((v) => (v ? v : undefined)),
   MAIL_FROM: z.string().default('Lifecycle <no-reply@lifecycle.app>'),
   /** Same-origin deployments (front proxies /api) can use 'lax'; cross-site needs 'none'. */
   COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),

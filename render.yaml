@@ -53,7 +53,9 @@ services:
         sync: false
       - key: SEED_ADMIN_FIRST_NAME
         sync: false
-      # --- Email via Resend SMTP ---
+      # --- Email via Resend ---
+      # Sent through Resend's HTTPS API (Render free blocks outbound SMTP ports).
+      # Because SMTP_HOST is smtp.resend.com, SMTP_PASS is used as the Resend API key.
       - key: SMTP_HOST
         value: smtp.resend.com
       - key: SMTP_PORT

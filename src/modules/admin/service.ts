@@ -22,18 +22,32 @@ export async function getManagedUser(adminId: string, userId: string): Promise<U
   return user;
 }
 
-async function sendInvitation(user: User, admin: User) {
+export interface InvitationResult {
+  invitationExpiresAt: Date;
+  emailSent: boolean;
+  /** Only returned when the email could not be sent, so the admin can share it another way. */
+  invitationUrl?: string;
+}
+
+async function sendInvitation(user: User, admin: User): Promise<InvitationResult> {
   await revokeTokens(user.id, 'INVITATION');
   const { token, expiresAt } = await issueToken(user.id, 'INVITATION', env.INVITATION_TTL_HOURS * 3_600_000);
+  const url = `${env.APP_URL}/invite/${token}`;
   const mail = invitationEmail({
     locale: user.locale,
     name: user.firstName,
     adminName: `${admin.firstName} ${admin.lastName}`.trim(),
-    url: `${env.APP_URL}/invite/${token}`,
+    url,
     ttlHours: env.INVITATION_TTL_HOURS,
   });
-  await getMailer().send({ to: user.email, ...mail });
-  return expiresAt;
+  try {
+    await getMailer().send({ to: user.email, ...mail });
+    return { invitationExpiresAt: expiresAt, emailSent: true };
+  } catch (err) {
+    // The account and the invitation already exist: never lose them because of the email provider.
+    console.error(`✉️  Invitation email to ${user.email} failed:`, err);
+    return { invitationExpiresAt: expiresAt, emailSent: false, invitationUrl: url };
+  }
 }
 
 export async function inviteUser(
@@ -55,15 +69,14 @@ export async function inviteUser(
       adminId,
     })
     .returning();
-  const invitationExpiresAt = await sendInvitation(user!, admin);
-  return { user: toPublicUser(user!), invitationExpiresAt };
+  return { user: toPublicUser(user!), ...(await sendInvitation(user!, admin)) };
 }
 
 export async function resendInvitation(adminId: string, userId: string) {
   const user = await getManagedUser(adminId, userId);
   if (user.status !== 'PENDING') throw badRequest('USER_ALREADY_ACTIVE');
   const admin = await findUserById(adminId);
-  return { invitationExpiresAt: await sendInvitation(user, admin!) };
+  return sendInvitation(user, admin!);
 }
 
 export async function listUsers(adminId: string, today = todayIso()) {
