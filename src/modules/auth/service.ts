@@ -1,7 +1,7 @@
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
-import { users, type Locale, type User } from '../../db/schema.js';
+import { feedback, observations, users, type Locale, type User } from '../../db/schema.js';
 import { passwordResetEmail } from '../../emails/templates.js';
 import { badRequest, forbidden, gone, notFound, unauthorized } from '../../lib/errors.js';
 import { getMailer } from '../../lib/mailer.js';
@@ -134,4 +134,31 @@ export async function updateProfile(userId: string, data: { firstName?: string; 
   const [updated] = await db.update(users).set(data).where(eq(users.id, userId)).returning();
   if (!updated) throw notFound();
   return toPublicUser(updated);
+}
+
+/** Permanently deletes the user's own account and all their data (GDPR / App Store 5.1.1(v)). */
+export async function deleteOwnAccount(userId: string, password: string) {
+  const user = await findUserById(userId);
+  if (!user?.passwordHash || !(await verifyPassword(password, user.passwordHash))) {
+    throw badRequest('INVALID_CURRENT_PASSWORD');
+  }
+  // Administrators supervise other people: their account is removed by another admin.
+  if (user.role === 'ADMIN') throw forbidden('ADMIN_CANNOT_SELF_DELETE');
+  await db.delete(users).where(eq(users.id, userId)); // observations, tokens and feedback cascade
+}
+
+/** Everything stored about the user, as a portable JSON document (GDPR art. 20). */
+export async function exportOwnData(userId: string) {
+  const user = await findUserById(userId);
+  if (!user) throw notFound();
+  const [obs, fb] = await Promise.all([
+    db.select().from(observations).where(eq(observations.userId, userId)).orderBy(asc(observations.date)),
+    db.select().from(feedback).where(eq(feedback.userId, userId)).orderBy(asc(feedback.createdAt)),
+  ]);
+  return {
+    exportedAt: new Date().toISOString(),
+    profile: toPublicUser(user),
+    observations: obs.map(({ userId: _u, id: _i, ...o }) => o),
+    feedback: fb.map(({ userId: _u, authorId: _a, ...f }) => f),
+  };
 }

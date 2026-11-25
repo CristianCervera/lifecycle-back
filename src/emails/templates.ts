@@ -48,17 +48,17 @@ const escape = (s: string) =>
 
 function layout(title: string, body: string, cta: string, url: string, footer: string): string {
   return `<!doctype html>
-<html><body style="margin:0;background:#f6f1ee;font-family:Helvetica,Arial,sans-serif;color:#2b1d2e">
+<html><body style="margin:0;background:#f4f7f8;font-family:Helvetica,Arial,sans-serif;color:#10222b">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="padding:32px 12px">
     <tr><td align="center">
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border-radius:24px;overflow:hidden">
-        <tr><td style="background:linear-gradient(135deg,#7c3a6b,#e0607e);padding:28px 32px;color:#fff;font-size:22px;font-weight:bold;letter-spacing:.5px">◐ Lifecycle</td></tr>
+        <tr><td style="background-color:#1e536e;background:linear-gradient(135deg,#1e536e,#2e7f99);padding:28px 32px;color:#fff;font-size:22px;font-weight:bold;letter-spacing:.5px">◐ Lifecycle</td></tr>
         <tr><td style="padding:32px">
           <h1 style="font-size:20px;margin:0 0 12px">${escape(title)}</h1>
-          <p style="font-size:15px;line-height:1.6;margin:0 0 28px;color:#5b4a5e">${escape(body)}</p>
-          <a href="${url}" style="display:inline-block;background:#7c3a6b;color:#fff;text-decoration:none;padding:14px 26px;border-radius:999px;font-weight:bold">${escape(cta)}</a>
-          <p style="font-size:12px;color:#9a8a9c;margin:28px 0 0">${escape(footer)}</p>
-          <p style="font-size:11px;color:#b3a6b5;margin:12px 0 0;word-break:break-all">${url}</p>
+          <p style="font-size:15px;line-height:1.6;margin:0 0 28px;color:#3f5560">${escape(body)}</p>
+          <a href="${url}" style="display:inline-block;background:#1e536e;color:#fff;text-decoration:none;padding:14px 26px;border-radius:999px;font-weight:bold">${escape(cta)}</a>
+          <p style="font-size:12px;color:#566b75;margin:28px 0 0">${escape(footer)}</p>
+          <p style="font-size:11px;color:#7d8f98;margin:12px 0 0;word-break:break-all">${url}</p>
         </td></tr>
       </table>
     </td></tr>

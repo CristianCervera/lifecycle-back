@@ -104,3 +104,16 @@ authRouter.post('/me/password', requireAuth, async (req, res) => {
   await auth.changePassword(authId(req), body.currentPassword, body.newPassword);
   res.json({ ok: true });
 });
+
+authRouter.get('/me/export', requireAuth, async (req, res) => {
+  const data = await auth.exportOwnData(authId(req));
+  res.setHeader('Content-Disposition', `attachment; filename="lifecycle-${data.exportedAt.slice(0, 10)}.json"`);
+  res.json(data);
+});
+
+authRouter.delete('/me', requireAuth, async (req, res) => {
+  const body = parse(z.object({ password: z.string().min(1) }), req.body);
+  await auth.deleteOwnAccount(authId(req), body.password);
+  res.clearCookie(REFRESH_COOKIE, cookieOptions());
+  res.status(204).end();
+});
