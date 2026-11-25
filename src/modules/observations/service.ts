@@ -22,6 +22,7 @@ export const toObservationInput = (o: Observation): StoredObservation => ({
   symbol: (o.symbol as SymbolCode | null) ?? null,
   sensationText: o.sensationText,
   mucusText: o.mucusText,
+  startsCycle: o.startsCycle,
 });
 
 export async function listObservations(userId: string, range: { from?: string; to?: string } = {}) {

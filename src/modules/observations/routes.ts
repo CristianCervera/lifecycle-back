@@ -25,6 +25,7 @@ export const observationSchema = z.object({
   sensationText: z.string().max(200).nullish(),
   mucusText: z.string().max(200).nullish(),
   symbol: z.enum(SYMBOLS).nullish(),
+  startsCycle: z.boolean().default(false),
 });
 
 export const rangeSchema = z.object({ from: isoDate.optional(), to: isoDate.optional() });

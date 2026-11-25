@@ -110,3 +110,24 @@ describe('own words', () => {
     await request(app).put('/api/observations/2026-08-01').set(auth).send({ sensationText: 'x'.repeat(201) }).expect(400);
   });
 });
+
+describe('menstruation and new cycles', () => {
+  it('bleeding without a Peak keeps the cycle; marking it as a period starts a new one', async () => {
+    const admin = await createAdmin();
+    const user = await createActiveUser(admin.token);
+    const auth = { Authorization: `Bearer ${user.token}` };
+    const put = (date: string, body: object) => request(app).put(`/api/observations/${date}`).set(auth).send(body).expect(200);
+    await put('2026-09-01', { bleeding: 'HEAVY' });
+    await put('2026-09-02', { sensation: 'DRY' });
+    await put('2026-09-03', { bleeding: 'MODERATE' });
+    let { body } = await request(app).get('/api/cycles?today=2026-09-03').set(auth);
+    expect(body.cycles).toHaveLength(1);
+    expect(body.cycles[0].days[2]).toMatchObject({ rule: 'BLEEDING_CHANGE', fertility: 'POSSIBLY_FERTILE' });
+
+    const marked = await put('2026-09-03', { bleeding: 'MODERATE', startsCycle: true });
+    expect(marked.body.observation.startsCycle).toBe(true);
+    ({ body } = await request(app).get('/api/cycles?today=2026-09-03').set(auth));
+    expect(body.cycles).toHaveLength(2);
+    expect(body.cycles[0]).toMatchObject({ startDate: '2026-09-03' });
+  });
+});

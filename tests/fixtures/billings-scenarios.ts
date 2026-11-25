@@ -4,7 +4,7 @@
  * Day codes:  R heavy bleeding · r light bleeding · S spotting · D dry · M moist + sticky
  *             K moist + crumbly · Q wet + watery · T moist + clear
  *             C moist + creamy · W wet + cloudy stretchy · P slippery + clear stretchy · _ not recorded
- * Suffixes:   * intercourse · ! marked as Peak by the user · ~ variants (see VARIANTS)
+ * Suffixes:   * intercourse · ! marked as Peak by the user · ~ variants (see VARIANTS) · ^ marked as start of a new cycle
  */
 import type { Bip } from '../../src/domain/billings.js';
 
@@ -16,6 +16,8 @@ export interface Scenario {
   stamps?: string;
   counts?: string;
   symbols?: string;
+  /** Number of cycles the chart is split into. */
+  cycles?: number;
 }
 
 /** rules: one token per day. stamps: R red · S spotting · G green · W white · Y yellow · N none. counts: change count, P+n as p1..p3, '-' none */
@@ -92,6 +94,38 @@ export const scenarios: Scenario[] = [
     stamps: 'R Y Y W Y Y Y W Y',
   },
   {
+    name: 'bleeding without a previous Peak is not a menstruation: same cycle, Early Day Rule 3',
+    days: 'R R D M D D D R R D D D D',
+    cycles: 1,
+    rules: 'MENSTRUATION MENSTRUATION BIP_AVAILABLE CHANGE CHANGE_COUNT CHANGE_COUNT CHANGE_COUNT BLEEDING_CHANGE BLEEDING_CHANGE CHANGE_COUNT CHANGE_COUNT CHANGE_COUNT BIP_AVAILABLE',
+    stamps: 'R R G W G G G R R G G G G',
+    counts: '- - - - 1 2 3 - - 1 2 3 -',
+  },
+  {
+    name: 'bleeding after the Peak (from P+4) starts a new cycle',
+    days: 'R D M P M D D D D D R D',
+    cycles: 2,
+    rules: 'MENSTRUATION BIP_AVAILABLE CHANGE PEAK PEAK_COUNT PEAK_COUNT PEAK_COUNT POST_PEAK POST_PEAK POST_PEAK MENSTRUATION BIP_AVAILABLE',
+  },
+  {
+    name: 'bleeding during the 3 days after the Peak does not start a cycle',
+    days: 'R D P M R D D',
+    cycles: 1,
+    rules: 'MENSTRUATION BIP_AVAILABLE PEAK PEAK_COUNT PEAK_COUNT PEAK_COUNT POST_PEAK',
+  },
+  {
+    name: 'a bleeding marked as the start of a period starts a cycle even without a recorded Peak',
+    days: 'R D M D R^ R D',
+    cycles: 2,
+    rules: 'MENSTRUATION BIP_AVAILABLE CHANGE CHANGE_COUNT MENSTRUATION MENSTRUATION BIP_AVAILABLE',
+  },
+  {
+    name: 'first recorded cycle: its first bleeding is accepted (the Peak may predate the chart)',
+    days: 'D M D R R D M D R D',
+    cycles: 2,
+    rules: 'BIP_AVAILABLE CHANGE CHANGE_COUNT MENSTRUATION MENSTRUATION BIP_AVAILABLE CHANGE CHANGE_COUNT BLEEDING_CHANGE CHANGE_COUNT',
+  },
+  {
     name: 'Peak not confirmed while slippery continues',
     days: 'R D M P P',
     rules: 'MENSTRUATION BIP_AVAILABLE CHANGE PEAK_SIGN PEAK_SIGN',
@@ -124,13 +158,13 @@ const VARIANTS: Record<string, { bleeding: string; sensation: string; mucus: str
 };
 
 export function toObservations(days: string, start = '2026-01-01') {
-  const out: { date: string; bleeding: string; sensation: string; mucus: string; peak: boolean; intercourse: boolean; symbol?: string }[] = [];
+  const out: { date: string; bleeding: string; sensation: string; mucus: string; peak: boolean; intercourse: boolean; symbol?: string; startsCycle: boolean }[] = [];
   days.split(' ').forEach((token, i) => {
     const date = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
     if (start !== '2026-01-01') throw new Error('fixed start');
     if (token.startsWith('_')) return;
     const variant = VARIANTS[token.slice(0, 2)];
-    out.push({ date, ...(variant ?? CODES[token[0]!]!), peak: token.includes('!'), intercourse: token.includes('*') });
+    out.push({ date, ...(variant ?? CODES[token[0]!]!), peak: token.includes('!'), intercourse: token.includes('*'), startsCycle: token.includes('^') });
   });
   return { observations: out, today: new Date(Date.UTC(2026, 0, days.split(' ').length)).toISOString().slice(0, 10) };
 }

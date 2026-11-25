@@ -1,0 +1,1 @@
+ALTER TABLE "observations" ADD COLUMN "starts_cycle" boolean DEFAULT false NOT NULL;
