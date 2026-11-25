@@ -8,7 +8,7 @@ Frontend: [`lifecycle`](https://github.com/CristianCervera/lifecycle).
 ```bash
 npm install
 cp .env.example .env          # ajusta secretos / SMTP
-npm run db:seed               # aplica migraciones y crea la primera administradora (SEED_ADMIN_*)
+npm run db:seed               # aplica migraciones y crea la primer administrador (SEED_ADMIN_*)
 npm run dev                   # http://localhost:4000
 ```
 
@@ -24,7 +24,7 @@ Sin `SMTP_HOST` los correos **no se envían**: se imprimen en la consola (inclui
 | `npm run build` / `npm start` | Compila a `dist/` y arranca |
 | `npm run db:generate` | Genera una migración tras cambiar `src/db/schema.ts` |
 | `npm run db:migrate` | Aplica migraciones |
-| `npm run db:seed` | Crea la admin inicial (`SEED_ADMIN_*`) |
+| `npm run db:seed` | Crea el admin inicial (`SEED_ADMIN_*`) |
 
 ## Despliegue en Render
 
@@ -46,14 +46,14 @@ El sitio estático reenvía `/api/*` a la API, así que la app y la API comparte
 1. Fusiona el código en `main` en **los dos** repos (Render despliega desde `main`).
 2. En render.com: **New → Blueprint**, conecta GitHub y da acceso a `lifecycle` y `lifecycle-back`. Elige `lifecycle-back`.
 3. Render pedirá los valores marcados como secretos:
-   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (mín. 8 caracteres), `SEED_ADMIN_FIRST_NAME` → la primera administradora, que se crea sola al arrancar.
+   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (mín. 8 caracteres), `SEED_ADMIN_FIRST_NAME` → la primer administrador, que se crea sola al arrancar.
    - `SMTP_PASS` → la API key de Resend.
    - `MAIL_FROM` → p. ej. `Lifecycle <no-reply@tudominio.com>` (dominio verificado en Resend).
 4. **Apply**. Los secretos JWT se generan automáticamente y las migraciones se aplican en cada arranque.
 
 ### 3. Comprobar
 - `https://lifecycle-billings-api.onrender.com/api/health` → `{"status":"ok"}`
-- Abre `https://lifecycle-billings.onrender.com`, entra con la admin e invita a una usuaria.
+- Abre `https://lifecycle-billings.onrender.com`, entra con el admin e invita a un usuario.
 - Si un nombre de servicio estaba ocupado, Render le añade un sufijo a la URL: actualiza en `render.yaml` el *rewrite* de `/api/*`, `APP_URL` y `CORS_ORIGINS` con las URLs reales y vuelve a sincronizar el Blueprint.
 
 ### Plan gratuito: límites
@@ -63,10 +63,10 @@ El sitio estático reenvía `/api/*` a la API, así que la app y la API comparte
 
 ## Roles y flujo de alta
 
-- **ADMIN** (instructora): crea usuarias desde su panel, ve solo a *sus* usuarias asignadas, revisa sus gráficas, les deja comentarios y puede desactivarlas o eliminarlas.
+- **ADMIN** (instructor): crea usuarios desde su panel, ve solo a *sus* usuarios asignados, revisa sus gráficas, les deja comentarios y puede desactivarlos o eliminarlos.
 - **USER**: registra sus observaciones diarias y ve su gráfica.
 
-No hay registro público. La admin crea la cuenta (`PENDING`) → se envía un correo con un enlace de un solo uso (`/invite/:token`, caduca en `INVITATION_TTL_HOURS`) → la usuaria elige contraseña y la cuenta pasa a `ACTIVE`.
+No hay registro público. El admin crea la cuenta (`PENDING`) → se envía un correo con un enlace de un solo uso (`/invite/:token`, caduca en `INVITATION_TTL_HOURS`) → el usuario elige contraseña y la cuenta pasa a `ACTIVE`.
 
 ## Autenticación
 
@@ -79,10 +79,10 @@ No hay registro público. La admin crea la cuenta (`PENDING`) → se envía un c
 
 - Un ciclo empieza el primer día de sangrado menstrual (leve/moderado/abundante).
 - **Sellos**: `RED` sangrado · `SPOTTING` manchado · `GREEN` seco · `WHITE` moco (posible fertilidad, también Pico y P+1..P+3) · `YELLOW` flujo invariable post-pico · `NONE` sin registro.
-- **Día Pico**: el que marque la usuaria; si no, el último día con sensación resbaladiza o moco transparente-elástico seguido de un cambio. Fértil hasta el final de P+3.
+- **Día Pico**: el que marque el usuario; si no, el último día con sensación resbaladiza o moco transparente-elástico seguido de un cambio. Fértil hasta el final de P+3.
 - Estadísticas solo con ciclos completos.
 
-> Herramienta educativa: no sustituye a una instructora cualificada ni al consejo médico.
+> Herramienta educativa: no sustituye a una instructor cualificada ni al consejo médico.
 
 ## API
 
