@@ -53,7 +53,7 @@ describe('reminders API', () => {
     expect(again.body.publicKey).toBe(key.body.publicKey);
 
     const def = await request(app).get('/api/reminders').set(user.auth);
-    expect(def.body).toMatchObject({ enabled: false, time: '21:00', devices: 1 });
+    expect(def.body).toMatchObject({ enabled: false, time: '20:00', devices: 1 });
 
     const saved = await request(app).put('/api/reminders').set(user.auth).send({ enabled: true, time: '08:15', timeZone: 'America/Bogota' });
     expect(saved.body).toMatchObject({ enabled: true, time: '08:15', timeZone: 'America/Bogota' });

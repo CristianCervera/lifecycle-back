@@ -158,7 +158,7 @@ export const reminders = pgTable('reminders', {
     .references(() => users.id, { onDelete: 'cascade' }),
   enabled: boolean('enabled').notNull().default(false),
   /** Local time "HH:MM" in the user's time zone. */
-  time: varchar('time', { length: 5 }).notNull().default('21:00'),
+  time: varchar('time', { length: 5 }).notNull().default('20:00'),
   timeZone: varchar('time_zone', { length: 64 }).notNull().default('Europe/Madrid'),
   /** Local date of the last reminder sent (avoids sending twice the same day). */
   lastSentOn: date('last_sent_on', { mode: 'string' }),
