@@ -8,7 +8,7 @@ Frontend: [`lifecycle`](https://github.com/CristianCervera/lifecycle).
 ```bash
 npm install
 cp .env.example .env          # ajusta secretos / SMTP
-npm run db:seed               # aplica migraciones y crea la primer administrador (SEED_ADMIN_*)
+npm run db:seed               # aplica migraciones y crea el administrador (SEED_ADMIN_*)
 npm run dev                   # http://localhost:4000
 ```
 
