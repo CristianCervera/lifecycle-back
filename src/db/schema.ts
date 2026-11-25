@@ -24,7 +24,18 @@ export const bleedingEnum = pgEnum('bleeding', ['NONE', 'SPOTTING', 'LIGHT', 'MO
 /** What the woman FEELS at the vulva during the day (the key Billings observation). */
 export const sensationEnum = pgEnum('sensation', ['DRY', 'MOIST', 'WET', 'SLIPPERY']);
 /** What she SEES (mucus appearance). */
-export const mucusEnum = pgEnum('mucus', ['NONE', 'STICKY', 'CREAMY', 'CLOUDY_STRETCHY', 'CLEAR_STRETCHY']);
+export const mucusEnum = pgEnum('mucus', [
+  'NONE',
+  'STICKY',
+  'CREAMY',
+  'CLOUDY_STRETCHY',
+  'CLEAR_STRETCHY',
+  'CRUMBLY',
+  'CLOUDY',
+  'WATERY',
+  'CLEAR',
+  'BLOOD_TINGED',
+]);
 
 const timestamps = {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

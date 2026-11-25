@@ -27,7 +27,22 @@
 
 export type BleedingType = 'NONE' | 'SPOTTING' | 'LIGHT' | 'MODERATE' | 'HEAVY';
 export type SensationType = 'DRY' | 'MOIST' | 'WET' | 'SLIPPERY';
-export type MucusType = 'NONE' | 'STICKY' | 'CREAMY' | 'CLOUDY_STRETCHY' | 'CLEAR_STRETCHY';
+/**
+ * What she sees. From least to most fertile:
+ * NONE · STICKY / CRUMBLY · CREAMY / CLOUDY / BLOOD_TINGED · CLOUDY_STRETCHY / WATERY / CLEAR · CLEAR_STRETCHY
+ */
+export type MucusType =
+  | 'NONE'
+  | 'STICKY'
+  | 'CRUMBLY'
+  | 'CREAMY'
+  | 'CLOUDY'
+  | 'BLOOD_TINGED'
+  | 'CLOUDY_STRETCHY'
+  | 'WATERY'
+  | 'CLEAR'
+  | 'CLEAR_STRETCHY';
+export const MUCUS_TYPES: MucusType[] = ['NONE', 'STICKY', 'CRUMBLY', 'CREAMY', 'CLOUDY', 'BLOOD_TINGED', 'CLOUDY_STRETCHY', 'WATERY', 'CLEAR', 'CLEAR_STRETCHY'];
 
 export interface ObservationInput {
   date: string;
@@ -156,7 +171,18 @@ const diffDays = (a: string, b: string) => Math.round((toMs(a) - toMs(b)) / DAY_
 
 // ---- observation helpers ----
 const SENSATION_RANK: Record<SensationType, number> = { DRY: 0, MOIST: 1, WET: 2, SLIPPERY: 3 };
-const MUCUS_RANK: Record<MucusType, number> = { NONE: 0, STICKY: 1, CREAMY: 2, CLOUDY_STRETCHY: 3, CLEAR_STRETCHY: 4 };
+const MUCUS_RANK: Record<MucusType, number> = {
+  NONE: 0,
+  STICKY: 1,
+  CRUMBLY: 1,
+  CREAMY: 2,
+  CLOUDY: 2,
+  BLOOD_TINGED: 2,
+  CLOUDY_STRETCHY: 3,
+  WATERY: 3,
+  CLEAR: 3,
+  CLEAR_STRETCHY: 4,
+};
 
 export const isMenstrual = (b: BleedingType) => b === 'LIGHT' || b === 'MODERATE' || b === 'HEAVY';
 /** Highest fertility characteristic: slippery sensation or clear stretchy mucus. */

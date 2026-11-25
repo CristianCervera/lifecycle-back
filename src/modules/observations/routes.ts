@@ -3,20 +3,22 @@ import { z } from 'zod';
 import { authId, requireAuth } from '../../middleware/auth.js';
 import { parse } from '../../middleware/validate.js';
 import { isoDate } from '../schemas.js';
-import { SYMBOLS } from '../../domain/billings.js';
+import { MUCUS_TYPES, SYMBOLS, type MucusType } from '../../domain/billings.js';
+
+const mucus = z.enum(MUCUS_TYPES as [MucusType, ...MucusType[]]);
 import * as service from './service.js';
 import { chartUserId } from '../couples/service.js';
 import { getBip, setBip } from './charting.js';
 
 export const bipSchema = z.object({
   sensation: z.enum(['DRY', 'MOIST', 'WET', 'SLIPPERY']),
-  mucus: z.enum(['NONE', 'STICKY', 'CREAMY', 'CLOUDY_STRETCHY', 'CLEAR_STRETCHY']),
+  mucus,
 });
 
 export const observationSchema = z.object({
   bleeding: z.enum(['NONE', 'SPOTTING', 'LIGHT', 'MODERATE', 'HEAVY']).default('NONE'),
   sensation: z.enum(['DRY', 'MOIST', 'WET', 'SLIPPERY']).default('DRY'),
-  mucus: z.enum(['NONE', 'STICKY', 'CREAMY', 'CLOUDY_STRETCHY', 'CLEAR_STRETCHY']).default('NONE'),
+  mucus: mucus.default('NONE'),
   peak: z.boolean().default(false),
   intercourse: z.boolean().default(false),
   notes: z.string().max(1000).nullish(),
