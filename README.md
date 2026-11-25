@@ -56,6 +56,16 @@ El sitio estático reenvía `/api/*` a la API, así que la app y la API comparte
 - Abre `https://lifecycle-billings.onrender.com`, entra con el admin e invita a un usuario.
 - Si un nombre de servicio estaba ocupado, Render le añade un sufijo a la URL: actualiza en `render.yaml` el *rewrite* de `/api/*`, `APP_URL` y `CORS_ORIGINS` con las URLs reales y vuelve a sincronizar el Blueprint.
 
+### Recordatorios diarios (notificaciones push)
+Cada usuario los activa en **Ajustes → Recordatorio diario** y elige la hora (en su zona horaria). Solo se envían si ese día aún no ha registrado su observación, como máximo una vez al día.
+
+- Las claves VAPID se generan solas en el primer arranque y se guardan en la base de datos (o defínelas con `VAPID_PUBLIC_KEY` / `VAPID_PRIVATE_KEY`; si las cambias, cada dispositivo tendrá que volver a activar las notificaciones).
+- La API revisa los recordatorios cada minuto **mientras está despierta**. En el plan gratuito se duerme, así que hay que despertarla desde fuera:
+  1. En `lifecycle-billings-api` → *Environment*, copia el valor de `CRON_SECRET` (Render lo genera).
+  2. En [cron-job.org](https://cron-job.org) (gratis) crea un cron **cada 5 minutos**: método `POST`, URL `https://lifecycle-billings-api.onrender.com/api/internal/reminders/run`, cabecera `Authorization: Bearer <CRON_SECRET>`.
+  3. De paso, esto mantiene la API despierta y evita la espera de ~1 min tras un rato sin uso.
+- En iPhone/iPad (iOS 16.4+) las notificaciones solo funcionan con la app **añadida a la pantalla de inicio**; la pantalla de Ajustes lo explica.
+
 ### Plan gratuito: límites
 - La API se **duerme tras 15 min** sin tráfico; la primera petición tarda ~1 min en despertar.
 - La **base de datos gratuita caduca** al cabo de un tiempo (Render avisa por email). Para uso real pasa `lifecycle-db` y la API a un plan de pago (Basic-256mb y Starter).
@@ -110,5 +120,9 @@ No hay registro público. Un superadmin o administrador crea la cuenta (`PENDING
 | POST | `/api/admin/users/:id/resend-invitation` | ADMIN, SUPERADMIN |
 | GET | `/api/admin/users/:id/observations` · `/cycles` | ADMIN, SUPERADMIN |
 | GET / POST | `/api/admin/users/:id/feedback` · DELETE `/api/admin/feedback/:id` | ADMIN, SUPERADMIN |
+| GET | `/api/push/public-key` | autenticado |
+| POST / DELETE | `/api/push/subscriptions` | autenticado |
+| GET / PUT | `/api/reminders` · POST `/api/reminders/test` | autenticado |
+| POST | `/api/internal/reminders/run` (Bearer `CRON_SECRET`) | cron externo |
 
 Errores: `{ "error": { "code": "INVALID_CREDENTIALS", "details"?: … } }` — el frontend traduce el `code`.

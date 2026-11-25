@@ -117,3 +117,44 @@ export type Bleeding = (typeof bleedingEnum.enumValues)[number];
 export type Sensation = (typeof sensationEnum.enumValues)[number];
 export type Mucus = (typeof mucusEnum.enumValues)[number];
 
+
+/** Browser push subscriptions (one per device / browser). */
+export const pushSubscriptions = pgTable(
+  'push_subscriptions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    endpoint: text('endpoint').notNull(),
+    p256dh: varchar('p256dh', { length: 255 }).notNull(),
+    auth: varchar('auth', { length: 255 }).notNull(),
+    userAgent: varchar('user_agent', { length: 255 }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('push_subscriptions_endpoint_unique').on(t.endpoint), index('push_subscriptions_user_idx').on(t.userId)],
+);
+
+/** Daily reminder preferences (one row per user that configured it). */
+export const reminders = pgTable('reminders', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  enabled: boolean('enabled').notNull().default(false),
+  /** Local time "HH:MM" in the user's time zone. */
+  time: varchar('time', { length: 5 }).notNull().default('21:00'),
+  timeZone: varchar('time_zone', { length: 64 }).notNull().default('Europe/Madrid'),
+  /** Local date of the last reminder sent (avoids sending twice the same day). */
+  lastSentOn: date('last_sent_on', { mode: 'string' }),
+  ...timestamps,
+});
+
+/** Server-generated configuration (e.g. VAPID keys when not provided by env). */
+export const appConfig = pgTable('app_config', {
+  key: varchar('key', { length: 100 }).primaryKey(),
+  value: text('value').notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type PushSubscriptionRow = typeof pushSubscriptions.$inferSelect;
+export type Reminder = typeof reminders.$inferSelect;

@@ -46,6 +46,10 @@ services:
         generateValue: true
       - key: JWT_REFRESH_SECRET
         generateValue: true
+      # Secret for the external cron that sends daily reminders (POST /api/internal/reminders/run).
+      # VAPID keys for Web Push are generated automatically on first start and stored in the DB.
+      - key: CRON_SECRET
+        generateValue: true
       # --- First administrator (asked when creating the Blueprint) ---
       - key: SEED_ADMIN_EMAIL
         sync: false
