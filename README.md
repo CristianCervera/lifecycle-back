@@ -46,7 +46,7 @@ El sitio estático reenvía `/api/*` a la API, así que la app y la API comparte
 1. Fusiona el código en `main` en **los dos** repos (Render despliega desde `main`).
 2. En render.com: **New → Blueprint**, conecta GitHub y da acceso a `lifecycle` y `lifecycle-back`. Elige `lifecycle-back`.
 3. Render pedirá los valores marcados como secretos:
-   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (mín. 8 caracteres), `SEED_ADMIN_FIRST_NAME` → la primer administrador, que se crea sola al arrancar.
+   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (mín. 8 caracteres), `SEED_ADMIN_FIRST_NAME` → el administrador, que se crea solo al arrancar. Si más adelante cambias `SEED_ADMIN_EMAIL`, en el siguiente arranque se crea un administrador nuevo con ese email (el anterior sigue existiendo y la contraseña de un admin ya creado nunca se sobrescribe).
    - `SMTP_PASS` → la API key de Resend.
    - `MAIL_FROM` → p. ej. `Lifecycle <no-reply@tudominio.com>` (dominio verificado en Resend).
 4. **Apply**. Los secretos JWT se generan automáticamente y las migraciones se aplican en cada arranque.
