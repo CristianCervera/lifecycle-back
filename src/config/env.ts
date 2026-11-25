@@ -35,6 +35,12 @@ const schema = z.object({
   SEED_ADMIN_PASSWORD: z.string().optional().transform((v) => (v ? v : undefined)),
   SEED_ADMIN_FIRST_NAME: z.string().default('Admin'),
   SEED_ADMIN_LAST_NAME: z.string().default(''),
+  /** Web Push (VAPID). If empty, a key pair is generated once and stored in the database. */
+  VAPID_PUBLIC_KEY: z.string().optional().transform((v) => (v ? v : undefined)),
+  VAPID_PRIVATE_KEY: z.string().optional().transform((v) => (v ? v : undefined)),
+  VAPID_SUBJECT: z.string().default('mailto:no-reply@lifecycle.app'),
+  /** Secret for the external cron that triggers reminders (POST /api/internal/reminders/run). */
+  CRON_SECRET: z.string().optional().transform((v) => (v ? v : undefined)),
 });
 
 const parsed = schema.safeParse(process.env);
