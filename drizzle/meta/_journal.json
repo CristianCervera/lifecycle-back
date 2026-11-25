@@ -57,6 +57,13 @@
       "when": 1795617082346,
       "tag": "0007_own_words",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1795619155411,
+      "tag": "0008_more_mucus_types",
+      "breakpoints": true
     }
   ]
 }

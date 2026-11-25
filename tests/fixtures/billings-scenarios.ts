@@ -2,6 +2,7 @@
  * Billings rules scenarios. ⚠️ Identical copy in lifecycle/src/__tests__/fixtures/billings-scenarios.ts
  *
  * Day codes:  R heavy bleeding · r light bleeding · S spotting · D dry · M moist + sticky
+ *             K moist + crumbly · Q wet + watery · T moist + clear
  *             C moist + creamy · W wet + cloudy stretchy · P slippery + clear stretchy · _ not recorded
  * Suffixes:   * intercourse · ! marked as Peak by the user · ~ variants (see VARIANTS)
  */
@@ -84,6 +85,13 @@ export const scenarios: Scenario[] = [
     symbols: 'BLEEDING DRY FERTILE_SPOTTING FERTILE DISCHARGE_1 DRY_2 DRY_3',
   },
   {
+    name: 'new appearance types: crumbly is part of a discharge BIP, watery and clear are a change',
+    bip: { sensation: 'MOIST', mucus: 'STICKY' },
+    days: 'R K K Q K K K T K',
+    rules: 'MENSTRUATION BIP_AVAILABLE BIP_AVAILABLE CHANGE CHANGE_COUNT CHANGE_COUNT CHANGE_COUNT CHANGE CHANGE_COUNT',
+    stamps: 'R Y Y W Y Y Y W Y',
+  },
+  {
     name: 'Peak not confirmed while slippery continues',
     days: 'R D M P P',
     rules: 'MENSTRUATION BIP_AVAILABLE CHANGE PEAK_SIGN PEAK_SIGN',
@@ -105,6 +113,9 @@ const CODES: Record<string, { bleeding: string; sensation: string; mucus: string
   C: { bleeding: 'NONE', sensation: 'MOIST', mucus: 'CREAMY' },
   W: { bleeding: 'NONE', sensation: 'WET', mucus: 'CLOUDY_STRETCHY' },
   P: { bleeding: 'NONE', sensation: 'SLIPPERY', mucus: 'CLEAR_STRETCHY' },
+  K: { bleeding: 'NONE', sensation: 'MOIST', mucus: 'CRUMBLY' },
+  Q: { bleeding: 'NONE', sensation: 'WET', mucus: 'WATERY' },
+  T: { bleeding: 'NONE', sensation: 'MOIST', mucus: 'CLEAR' },
 };
 /** Variants with ~: S~ spotting with moist sensation · D~ dry day where the woman chose «Discharge day 1». */
 const VARIANTS: Record<string, { bleeding: string; sensation: string; mucus: string; symbol?: string }> = {
