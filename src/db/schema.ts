@@ -85,6 +85,8 @@ export const observations = pgTable(
     peak: boolean('peak').notNull().default(false),
     intercourse: boolean('intercourse').notNull().default(false),
     notes: text('notes'),
+    /** Chart symbol chosen by the woman (null = the one suggested by the rules). */
+    symbol: varchar('symbol', { length: 32 }),
     ...timestamps,
   },
   (t) => [uniqueIndex('observations_user_date_unique').on(t.userId, t.date)],

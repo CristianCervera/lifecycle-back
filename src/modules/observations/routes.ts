@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { authId, requireAuth } from '../../middleware/auth.js';
 import { parse } from '../../middleware/validate.js';
 import { isoDate } from '../schemas.js';
+import { SYMBOLS } from '../../domain/billings.js';
 import * as service from './service.js';
 import { getBip, setBip } from './charting.js';
 
@@ -18,6 +19,7 @@ export const observationSchema = z.object({
   peak: z.boolean().default(false),
   intercourse: z.boolean().default(false),
   notes: z.string().max(1000).nullish(),
+  symbol: z.enum(SYMBOLS).nullish(),
 });
 
 export const rangeSchema = z.object({ from: isoDate.optional(), to: isoDate.optional() });
