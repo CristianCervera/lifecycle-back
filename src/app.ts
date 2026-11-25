@@ -9,6 +9,7 @@ import { authRouter } from './modules/auth/routes.js';
 import { feedbackRouter } from './modules/feedback/routes.js';
 import { chartingRouter, cyclesRouter, observationsRouter } from './modules/observations/routes.js';
 import { internalRouter, pushRouter, remindersRouter } from './modules/reminders/routes.js';
+import { coupleRouter } from './modules/couples/routes.js';
 
 export function createApp() {
   const app = express();
@@ -28,6 +29,7 @@ export function createApp() {
   app.use('/api/charting', chartingRouter);
   app.use('/api/feedback', feedbackRouter);
   app.use('/api/admin', adminRouter);
+  app.use('/api/couple', coupleRouter);
   app.use('/api/push', pushRouter);
   app.use('/api/reminders', remindersRouter);
   app.use('/api/internal', internalRouter);

@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { authId, requireAuth, requireRole } from '../../middleware/auth.js';
 import { parse } from '../../middleware/validate.js';
 import { findUserById } from '../auth/service.js';
+import { chartUserId, partnerOf } from '../couples/service.js';
 import * as feedback from '../feedback/service.js';
 import * as observations from '../observations/service.js';
 import { bipSchema, cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
@@ -54,6 +55,7 @@ adminRouter.get('/users/:id', async (req, res) => {
   res.json({
     user: toPublicUser(user),
     instructor: instructor ? { id: instructor.id, firstName: instructor.firstName, lastName: instructor.lastName } : null,
+    partner: await partnerOf(user.id),
   });
 });
 
@@ -84,36 +86,36 @@ adminRouter.post('/users/:id/resend-invitation', async (req, res) => {
 
 adminRouter.get('/users/:id/observations', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  res.json({ observations: await observations.listObservations(user.id, parse(rangeSchema, req.query)) });
+  res.json({ observations: await observations.listObservations(await chartUserId(user.id), parse(rangeSchema, req.query)) });
 });
 
 adminRouter.get('/users/:id/cycles', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
   const q = parse(cyclesQuerySchema, req.query);
-  res.json(await observations.getCycles(user.id, q.today, q.limit));
+  res.json(await observations.getCycles(await chartUserId(user.id), q.today, q.limit));
 });
 
 adminRouter.get('/users/:id/charting', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  res.json({ bip: await getBip(user.id) });
+  res.json({ bip: await getBip(await chartUserId(user.id)) });
 });
 
 /** The instructor helps identify the user's Basic Infertile Pattern. */
 adminRouter.put('/users/:id/charting', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
   const body = parse(z.object({ bip: bipSchema }), req.body);
-  res.json({ bip: await setBip(user.id, body.bip) });
+  res.json({ bip: await setBip(await chartUserId(user.id), body.bip) });
 });
 
 adminRouter.get('/users/:id/feedback', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  res.json({ feedback: await feedback.listFeedback(user.id) });
+  res.json({ feedback: await feedback.listFeedback(await chartUserId(user.id)) });
 });
 
 adminRouter.post('/users/:id/feedback', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
   const body = parse(z.object({ body: z.string().trim().min(1).max(2000), date: isoDate.nullish() }), req.body);
-  res.status(201).json({ feedback: await feedback.createFeedback(authId(req), user.id, body.body, body.date) });
+  res.status(201).json({ feedback: await feedback.createFeedback(authId(req), await chartUserId(user.id), body.body, body.date) });
 });
 
 adminRouter.delete('/feedback/:id', async (req, res) => {

@@ -170,3 +170,28 @@ export const chartingProfiles = pgTable('charting_profiles', {
   bipMucus: mucusEnum('bip_mucus').notNull().default('NONE'),
   ...timestamps,
 });
+
+export const relationshipEnum = pgEnum('relationship', ['MARRIED', 'PARTNER']);
+export const coupleStatusEnum = pgEnum('couple_status', ['PENDING', 'ACCEPTED']);
+
+/** Two users that share one chart (the chart of `chartOwnerId`). */
+export const couples = pgTable(
+  'couples',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    requesterId: uuid('requester_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    partnerId: uuid('partner_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    relationship: relationshipEnum('relationship').notNull(),
+    status: coupleStatusEnum('status').notNull().default('PENDING'),
+    /** Whose chart is shared (one of the two members). */
+    chartOwnerId: uuid('chart_owner_id').notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('couples_requester_idx').on(t.requesterId), index('couples_partner_idx').on(t.partnerId)],
+);
+export type Couple = typeof couples.$inferSelect;

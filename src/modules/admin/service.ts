@@ -11,6 +11,7 @@ import { getMailer } from '../../lib/mailer.js';
 import { findUserByEmail, findUserById } from '../auth/service.js';
 import { toObservationInput } from '../observations/service.js';
 import { getBips } from '../observations/charting.js';
+import { chartUserIds } from '../couples/service.js';
 import { issueToken, revokeTokens } from '../tokens.js';
 import { toPublicUser } from '../users.js';
 
@@ -205,7 +206,9 @@ export async function listUsers(actorId: string, filters: { role?: 'USER' | 'ADM
     .orderBy(desc(users.createdAt));
 
   // Current cycle of every listed USER with ONE query (last ~4 months are enough).
-  const charting = rows.filter((r) => r.user.role === 'USER' && r.lastObservation).map((r) => r.user.id);
+  // Users in a couple show the shared chart (their partner's when the partner keeps it).
+  const chartOf = await chartUserIds(rows.filter((r) => r.user.role === 'USER').map((r) => r.user.id));
+  const charting = [...new Set([...chartOf.values()])];
   const recent = charting.length
     ? await db
         .select()
@@ -223,10 +226,11 @@ export async function listUsers(actorId: string, filters: { role?: 'USER' | 'ADM
 
   return rows.map((row) => {
     const u = row.user;
-    const cycle = buildCycles(byUser.get(u.id) ?? [], today, bips.get(u.id)).at(-1);
+    const owner = chartOf.get(u.id) ?? u.id;
+    const cycle = u.role === 'USER' ? buildCycles(byUser.get(owner) ?? [], today, bips.get(owner)).at(-1) : undefined;
     return {
       ...toPublicUser(u),
-      lastObservation: row.lastObservation ?? null,
+      lastObservation: owner !== u.id ? (byUser.get(owner)?.at(-1)?.date ?? null) : (row.lastObservation ?? null),
       currentCycle: cycle
         ? {
             startDate: cycle.startDate,
