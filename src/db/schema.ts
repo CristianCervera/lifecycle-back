@@ -85,6 +85,9 @@ export const observations = pgTable(
     peak: boolean('peak').notNull().default(false),
     intercourse: boolean('intercourse').notNull().default(false),
     notes: text('notes'),
+    /** What she felt / saw, in her own words (as the method recommends). */
+    sensationText: varchar('sensation_text', { length: 200 }),
+    mucusText: varchar('mucus_text', { length: 200 }),
     /** Chart symbol chosen by the woman (null = the one suggested by the rules). */
     symbol: varchar('symbol', { length: 32 }),
     ...timestamps,

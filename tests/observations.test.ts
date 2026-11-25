@@ -92,3 +92,21 @@ describe('chart symbols', () => {
     await request(app).put('/api/observations/2026-05-04').set(auth).send({ symbol: 'NOT_A_STAMP' }).expect(400);
   });
 });
+
+describe('own words', () => {
+  it('stores what she felt and saw in her own words', async () => {
+    const admin = await createAdmin();
+    const user = await createActiveUser(admin.token);
+    const auth = { Authorization: `Bearer ${user.token}` };
+    const saved = await request(app)
+      .put('/api/observations/2026-08-01')
+      .set(auth)
+      .send({ sensation: 'SLIPPERY', sensationText: '  muy resbaladiza, como lubricada ', mucus: 'CLEAR_STRETCHY', mucusText: 'como clara de huevo' });
+    expect(saved.body.observation).toMatchObject({ sensationText: 'muy resbaladiza, como lubricada', mucusText: 'como clara de huevo' });
+    const cycles = await request(app).get('/api/cycles?today=2026-08-01').set(auth);
+    expect(cycles.body.cycles[0].days[0].observation.mucusText).toBe('como clara de huevo');
+    const asAdmin = await request(app).get(`/api/admin/users/${user.id}/observations`).set('Authorization', `Bearer ${admin.token}`);
+    expect(asAdmin.body.observations[0].sensationText).toBe('muy resbaladiza, como lubricada');
+    await request(app).put('/api/observations/2026-08-01').set(auth).send({ sensationText: 'x'.repeat(201) }).expect(400);
+  });
+});

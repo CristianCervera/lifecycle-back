@@ -6,9 +6,11 @@ import { addDays, todayIso } from '../../domain/dates.js';
 import { getBip } from './charting.js';
 import { badRequest, notFound } from '../../lib/errors.js';
 
-export type ObservationData = Omit<ObservationInput, 'date'>;
+export type ObservationData = Omit<ObservationInput, 'date'> & { sensationText?: string | null; mucusText?: string | null };
 
-export const toObservationInput = (o: Observation): ObservationInput & { id: string } => ({
+export type StoredObservation = ObservationInput & { id: string; sensationText: string | null; mucusText: string | null };
+
+export const toObservationInput = (o: Observation): StoredObservation => ({
   id: o.id,
   date: o.date,
   bleeding: o.bleeding,
@@ -18,6 +20,8 @@ export const toObservationInput = (o: Observation): ObservationInput & { id: str
   intercourse: o.intercourse,
   notes: o.notes,
   symbol: (o.symbol as SymbolCode | null) ?? null,
+  sensationText: o.sensationText,
+  mucusText: o.mucusText,
 });
 
 export async function listObservations(userId: string, range: { from?: string; to?: string } = {}) {
@@ -39,7 +43,14 @@ export async function upsertObservation(userId: string, date: string, data: Obse
   // Allow "tomorrow" to absorb timezone differences between client and server.
   if (date > addDays(todayIso(), 1)) throw badRequest('FUTURE_DATE');
   // Choosing the «Peak» symbol marks the day as Peak.
-  const values = { ...data, notes: data.notes?.trim() || null, symbol: data.symbol ?? null, peak: data.peak || data.symbol === 'PEAK' };
+  const values = {
+    ...data,
+    notes: data.notes?.trim() || null,
+    sensationText: data.sensationText?.trim() || null,
+    mucusText: data.mucusText?.trim() || null,
+    symbol: data.symbol ?? null,
+    peak: data.peak || data.symbol === 'PEAK',
+  };
   const [row] = await db
     .insert(observations)
     .values({ userId, date, ...values })

@@ -50,6 +50,13 @@
       "when": 1795615646972,
       "tag": "0006_couples",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1795617082346,
+      "tag": "0007_own_words",
+      "breakpoints": true
     }
   ]
 }

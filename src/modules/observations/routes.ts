@@ -20,6 +20,8 @@ export const observationSchema = z.object({
   peak: z.boolean().default(false),
   intercourse: z.boolean().default(false),
   notes: z.string().max(1000).nullish(),
+  sensationText: z.string().max(200).nullish(),
+  mucusText: z.string().max(200).nullish(),
   symbol: z.enum(SYMBOLS).nullish(),
 });
 
