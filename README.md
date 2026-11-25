@@ -8,7 +8,7 @@ Frontend: [`lifecycle`](https://github.com/CristianCervera/lifecycle).
 ```bash
 npm install
 cp .env.example .env          # ajusta secretos / SMTP
-npm run db:seed               # aplica migraciones y crea la primera administradora
+npm run db:seed               # aplica migraciones y crea la primera administradora (SEED_ADMIN_*)
 npm run dev                   # http://localhost:4000
 ```
 
@@ -25,6 +25,41 @@ Sin `SMTP_HOST` los correos **no se envían**: se imprimen en la consola (inclui
 | `npm run db:generate` | Genera una migración tras cambiar `src/db/schema.ts` |
 | `npm run db:migrate` | Aplica migraciones |
 | `npm run db:seed` | Crea la admin inicial (`SEED_ADMIN_*`) |
+
+## Despliegue en Render
+
+El archivo [`render.yaml`](render.yaml) (Blueprint) crea todo de una vez en la región de Frankfurt:
+
+| Recurso | Tipo | URL |
+| --- | --- | --- |
+| `lifecycle-db` | PostgreSQL | interna |
+| `lifecycle-billings-api` | Web service Node (este repo) | `https://lifecycle-billings-api.onrender.com` |
+| `lifecycle-billings` | Static site (repo `lifecycle`) | `https://lifecycle-billings.onrender.com` ← **la app** |
+
+El sitio estático reenvía `/api/*` a la API, así que la app y la API comparten origen: no hay CORS y la cookie de sesión funciona también en Safari/iPhone.
+
+### 1. Correo con Resend
+1. Crea una cuenta en resend.com → **Domains → Add domain** y añade los registros DNS que te indique (si no tienes dominio, `onboarding@resend.dev` solo puede enviar a tu propio email: sirve para probar).
+2. **API Keys → Create API key** (permiso *Sending access*). Guarda la clave `re_…`.
+
+### 2. Crear el Blueprint
+1. Fusiona el código en `main` en **los dos** repos (Render despliega desde `main`).
+2. En render.com: **New → Blueprint**, conecta GitHub y da acceso a `lifecycle` y `lifecycle-back`. Elige `lifecycle-back`.
+3. Render pedirá los valores marcados como secretos:
+   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (mín. 8 caracteres), `SEED_ADMIN_FIRST_NAME` → la primera administradora, que se crea sola al arrancar.
+   - `SMTP_PASS` → la API key de Resend.
+   - `MAIL_FROM` → p. ej. `Lifecycle <no-reply@tudominio.com>` (dominio verificado en Resend).
+4. **Apply**. Los secretos JWT se generan automáticamente y las migraciones se aplican en cada arranque.
+
+### 3. Comprobar
+- `https://lifecycle-billings-api.onrender.com/api/health` → `{"status":"ok"}`
+- Abre `https://lifecycle-billings.onrender.com`, entra con la admin e invita a una usuaria.
+- Si un nombre de servicio estaba ocupado, Render le añade un sufijo a la URL: actualiza en `render.yaml` el *rewrite* de `/api/*`, `APP_URL` y `CORS_ORIGINS` con las URLs reales y vuelve a sincronizar el Blueprint.
+
+### Plan gratuito: límites
+- La API se **duerme tras 15 min** sin tráfico; la primera petición tarda ~1 min en despertar.
+- La **base de datos gratuita caduca** al cabo de un tiempo (Render avisa por email). Para uso real pasa `lifecycle-db` y la API a un plan de pago (Basic-256mb y Starter).
+- Dominio propio: añádelo al static site en *Settings → Custom Domains* y cambia `APP_URL`/`CORS_ORIGINS`.
 
 ## Roles y flujo de alta
 

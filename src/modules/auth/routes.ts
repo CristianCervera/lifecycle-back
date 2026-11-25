@@ -13,8 +13,8 @@ export const REFRESH_COOKIE = 'lc_rt';
 
 const cookieOptions = (): CookieOptions => ({
   httpOnly: true,
-  secure: env.NODE_ENV === 'production',
-  sameSite: env.NODE_ENV === 'production' ? 'none' : 'lax',
+  secure: env.NODE_ENV === 'production' || env.COOKIE_SAMESITE === 'none',
+  sameSite: env.COOKIE_SAMESITE,
   path: '/api/auth',
 });
 
@@ -23,11 +23,19 @@ function sendSession(res: Response, session: Awaited<ReturnType<typeof auth.logi
   res.json({ accessToken: session.accessToken, user: session.user });
 }
 
+/**
+ * Brute-force protection keyed by the targeted account (email / token) plus the client IP,
+ * so users behind the same proxy or NAT do not share a single bucket.
+ */
 const limiter = rateLimit({
   windowMs: 15 * 60_000,
-  limit: env.NODE_ENV === 'test' ? 1000 : 50,
+  limit: env.NODE_ENV === 'test' ? 1000 : 20,
   standardHeaders: 'draft-7',
   legacyHeaders: false,
+  keyGenerator: (req) => {
+    const target = String(req.body?.email ?? req.params?.token ?? req.body?.token ?? '').toLowerCase().slice(0, 200);
+    return `${target}|${req.ip ?? ''}`;
+  },
 });
 
 export const authRouter = Router();

@@ -25,6 +25,15 @@ const schema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   MAIL_FROM: z.string().default('Lifecycle <no-reply@lifecycle.app>'),
+  /** Same-origin deployments (front proxies /api) can use 'lax'; cross-site needs 'none'. */
+  COOKIE_SAMESITE: z.enum(['lax', 'strict', 'none']).default('lax'),
+  /** Number of proxies in front of the app (Render: 1). */
+  TRUST_PROXY: z.coerce.number().int().min(0).default(1),
+  /** If both are set, the first administrator is created on startup when none exists. */
+  SEED_ADMIN_EMAIL: z.string().optional().transform((v) => (v ? v.trim().toLowerCase() : undefined)),
+  SEED_ADMIN_PASSWORD: z.string().optional().transform((v) => (v ? v : undefined)),
+  SEED_ADMIN_FIRST_NAME: z.string().default('Admin'),
+  SEED_ADMIN_LAST_NAME: z.string().default(''),
 });
 
 const parsed = schema.safeParse(process.env);
