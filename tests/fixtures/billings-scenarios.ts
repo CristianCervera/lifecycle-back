@@ -3,7 +3,7 @@
  *
  * Day codes:  R heavy bleeding · r light bleeding · S spotting · D dry · M moist + sticky
  *             C moist + creamy · W wet + cloudy stretchy · P slippery + clear stretchy · _ not recorded
- * Suffixes:   * intercourse · ! marked as Peak by the user
+ * Suffixes:   * intercourse · ! marked as Peak by the user · ~ variants (see VARIANTS)
  */
 import type { Bip } from '../../src/domain/billings.js';
 
@@ -14,6 +14,7 @@ export interface Scenario {
   rules: string;
   stamps?: string;
   counts?: string;
+  symbols?: string;
 }
 
 /** rules: one token per day. stamps: R red · S spotting · G green · W white · Y yellow · N none. counts: change count, P+n as p1..p3, '-' none */
@@ -22,7 +23,8 @@ export const scenarios: Scenario[] = [
     name: 'dry BIP, alternate evenings, change, Peak and count',
     days: 'R R r D D* D M M P P M D D D D',
     rules: 'MENSTRUATION MENSTRUATION MENSTRUATION_LIGHT BIP_AVAILABLE BIP_AVAILABLE BIP_ALTERNATE_WAIT CHANGE CHANGE PEAK_SIGN PEAK PEAK_COUNT PEAK_COUNT PEAK_COUNT POST_PEAK POST_PEAK',
-    stamps: 'R R R G G G W W W W W W W G G',
+    stamps: 'R R R G G G W W W W Y G G G G',
+    symbols: 'BLEEDING BLEEDING BLEEDING DRY DRY DRY FERTILE FERTILE FERTILE PEAK PEAK_DISCHARGE_1 PEAK_DRY_2 PEAK_DRY_3 DRY DRY',
     counts: '- - - - - - - - - - p1 p2 p3 - -',
   },
   {
@@ -30,6 +32,7 @@ export const scenarios: Scenario[] = [
     days: 'R R D M D D D D',
     rules: 'MENSTRUATION MENSTRUATION BIP_AVAILABLE CHANGE CHANGE_COUNT CHANGE_COUNT CHANGE_COUNT BIP_AVAILABLE',
     stamps: 'R R G W G G G G',
+    symbols: 'BLEEDING BLEEDING DRY FERTILE DRY_1 DRY_2 DRY_3 DRY',
     counts: '- - - - 1 2 3 -',
   },
   {
@@ -37,6 +40,7 @@ export const scenarios: Scenario[] = [
     days: 'R D S D D D D',
     rules: 'MENSTRUATION BIP_AVAILABLE CHANGE CHANGE_COUNT CHANGE_COUNT CHANGE_COUNT BIP_AVAILABLE',
     stamps: 'R G S G G G G',
+    symbols: 'BLEEDING DRY SPOTTING DRY_1 DRY_2 DRY_3 DRY',
     counts: '- - - 1 2 3 -',
   },
   {
@@ -57,6 +61,7 @@ export const scenarios: Scenario[] = [
     days: 'R D M M W M M M M',
     rules: 'MENSTRUATION BIP_AVAILABLE BIP_AVAILABLE BIP_AVAILABLE CHANGE CHANGE_COUNT CHANGE_COUNT CHANGE_COUNT BIP_AVAILABLE',
     stamps: 'R G Y Y W Y Y Y Y',
+    symbols: 'BLEEDING DRY DISCHARGE DISCHARGE FERTILE DISCHARGE_1 DISCHARGE_2 DISCHARGE_3 DISCHARGE',
     counts: '- - - - - 1 2 3 -',
   },
   {
@@ -72,6 +77,13 @@ export const scenarios: Scenario[] = [
     counts: '- - - - p1 p2 p3 - - -',
   },
   {
+    name: 'spotting with mucus is fertile spotting; a chosen symbol overrides the suggestion',
+    days: 'R D S~ M D~ D D',
+    rules: 'MENSTRUATION BIP_AVAILABLE CHANGE CHANGE CHANGE_COUNT CHANGE_COUNT CHANGE_COUNT',
+    stamps: 'R G S W Y G G',
+    symbols: 'BLEEDING DRY FERTILE_SPOTTING FERTILE DISCHARGE_1 DRY_2 DRY_3',
+  },
+  {
     name: 'Peak not confirmed while slippery continues',
     days: 'R D M P P',
     rules: 'MENSTRUATION BIP_AVAILABLE CHANGE PEAK_SIGN PEAK_SIGN',
@@ -80,7 +92,7 @@ export const scenarios: Scenario[] = [
     name: 'post-Peak discharge and premenstrual spotting stay infertile',
     days: 'R D P M D D D C S',
     rules: 'MENSTRUATION BIP_AVAILABLE PEAK PEAK_COUNT PEAK_COUNT PEAK_COUNT POST_PEAK POST_PEAK POST_PEAK',
-    stamps: 'R G W W W W G Y S',
+    stamps: 'R G W Y G G G Y S',
   },
 ];
 
@@ -94,14 +106,20 @@ const CODES: Record<string, { bleeding: string; sensation: string; mucus: string
   W: { bleeding: 'NONE', sensation: 'WET', mucus: 'CLOUDY_STRETCHY' },
   P: { bleeding: 'NONE', sensation: 'SLIPPERY', mucus: 'CLEAR_STRETCHY' },
 };
+/** Variants with ~: S~ spotting with moist sensation · D~ dry day where the woman chose «Discharge day 1». */
+const VARIANTS: Record<string, { bleeding: string; sensation: string; mucus: string; symbol?: string }> = {
+  'S~': { bleeding: 'SPOTTING', sensation: 'MOIST', mucus: 'NONE' },
+  'D~': { bleeding: 'NONE', sensation: 'DRY', mucus: 'NONE', symbol: 'DISCHARGE_1' },
+};
 
 export function toObservations(days: string, start = '2026-01-01') {
-  const out: { date: string; bleeding: string; sensation: string; mucus: string; peak: boolean; intercourse: boolean }[] = [];
+  const out: { date: string; bleeding: string; sensation: string; mucus: string; peak: boolean; intercourse: boolean; symbol?: string }[] = [];
   days.split(' ').forEach((token, i) => {
     const date = new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
     if (start !== '2026-01-01') throw new Error('fixed start');
     if (token.startsWith('_')) return;
-    out.push({ date, ...CODES[token[0]!]!, peak: token.includes('!'), intercourse: token.includes('*') });
+    const variant = VARIANTS[token.slice(0, 2)];
+    out.push({ date, ...(variant ?? CODES[token[0]!]!), peak: token.includes('!'), intercourse: token.includes('*') });
   });
   return { observations: out, today: new Date(Date.UTC(2026, 0, days.split(' ').length)).toISOString().slice(0, 10) };
 }

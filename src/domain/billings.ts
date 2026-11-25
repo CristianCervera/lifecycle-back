@@ -37,6 +37,45 @@ export interface ObservationInput {
   peak: boolean;
   intercourse: boolean;
   notes?: string | null;
+  /** Stamp chosen by the woman (overrides the suggested one). */
+  symbol?: SymbolCode | null;
+}
+
+/**
+ * Official Billings chart symbols (stamps).
+ *  BLEEDING red · SPOTTING red with dots · DRY green · DISCHARGE yellow · FERTILE white baby ·
+ *  FERTILE_SPOTTING white baby with red dots · PEAK white baby with X ·
+ *  PEAK_DRY_n / PEAK_DISCHARGE_n baby on green / yellow with the count after the Peak ·
+ *  DRY_n / DISCHARGE_n green / yellow with the count after a change (Early Day Rule 4).
+ */
+export const SYMBOLS = [
+  'BLEEDING', 'SPOTTING', 'DRY', 'DISCHARGE', 'FERTILE', 'FERTILE_SPOTTING', 'PEAK',
+  'PEAK_DRY_1', 'PEAK_DRY_2', 'PEAK_DRY_3', 'PEAK_DISCHARGE_1', 'PEAK_DISCHARGE_2', 'PEAK_DISCHARGE_3',
+  'DRY_1', 'DRY_2', 'DRY_3', 'DISCHARGE_1', 'DISCHARGE_2', 'DISCHARGE_3',
+] as const;
+export type SymbolCode = (typeof SYMBOLS)[number];
+
+export interface SymbolParts {
+  /** Background colour of the stamp. */
+  base: Exclude<Stamp, 'NONE'>;
+  baby: boolean;
+  peak: boolean;
+  count: number | null;
+}
+
+/** Decomposes a symbol into how it is drawn. */
+export function symbolParts(code: SymbolCode): SymbolParts {
+  const count = /_(\d)$/.exec(code)?.[1];
+  const n = count ? Number(count) : null;
+  if (code === 'BLEEDING') return { base: 'RED', baby: false, peak: false, count: null };
+  if (code === 'SPOTTING') return { base: 'SPOTTING', baby: false, peak: false, count: null };
+  if (code === 'FERTILE') return { base: 'WHITE', baby: true, peak: false, count: null };
+  if (code === 'FERTILE_SPOTTING') return { base: 'SPOTTING', baby: true, peak: false, count: null };
+  if (code === 'PEAK') return { base: 'WHITE', baby: true, peak: true, count: null };
+  if (code.startsWith('PEAK_DRY')) return { base: 'GREEN', baby: true, peak: false, count: n };
+  if (code.startsWith('PEAK_DISCHARGE')) return { base: 'YELLOW', baby: true, peak: false, count: n };
+  if (code.startsWith('DRY')) return { base: 'GREEN', baby: false, peak: false, count: n };
+  return { base: 'YELLOW', baby: false, peak: false, count: n };
 }
 
 /** Basic Infertile Pattern: the "highest" sensation and mucus that are still part of it. */
@@ -72,6 +111,10 @@ export interface CycleDay {
   fertility: Fertility;
   phase: Phase;
   rule: RuleCode;
+  /** Symbol shown on the chart: the one chosen by the woman, or the suggested one. */
+  symbol: SymbolCode | null;
+  /** Symbol suggested by the rules for this observation. */
+  suggestedSymbol: SymbolCode | null;
   isPeak: boolean;
   /** 1, 2 or 3 for the three days following the Peak. */
   peakCount: number | null;
@@ -153,6 +196,25 @@ const FERTILITY: Record<RuleCode, Fertility> = {
 
 const bipStamp = (o: ObservationInput): Stamp => (hasMucusSign(o) ? 'YELLOW' : 'GREEN');
 
+function suggestSymbol(
+  stamp: Stamp,
+  rule: RuleCode,
+  o: ObservationInput,
+  isPeak: boolean,
+  peakCount: number | null,
+  changeCount: number | null,
+): SymbolCode | null {
+  if (isPeak && stamp !== 'RED') return 'PEAK';
+  if (stamp === 'RED') return 'BLEEDING';
+  if (stamp === 'SPOTTING') return rule !== 'POST_PEAK' && hasMucusSign(o) ? 'FERTILE_SPOTTING' : 'SPOTTING';
+  if (peakCount) return `${stamp === 'GREEN' ? 'PEAK_DRY' : 'PEAK_DISCHARGE'}_${peakCount}` as SymbolCode;
+  if (changeCount) return `${stamp === 'GREEN' ? 'DRY' : 'DISCHARGE'}_${changeCount}` as SymbolCode;
+  if (stamp === 'WHITE') return 'FERTILE';
+  if (stamp === 'GREEN') return 'DRY';
+  if (stamp === 'YELLOW') return 'DISCHARGE';
+  return null;
+}
+
 /** Applies the rules of the method to every day of one cycle. */
 function interpret(raw: { date: string; observation: ObservationInput | null }[], peakDate: string | null, bip: Bip): CycleDay[] {
   let countdown: number | null = null; // BIP days counted after a change (Early Day Rule 4)
@@ -174,9 +236,9 @@ function interpret(raw: { date: string; observation: ObservationInput | null }[]
       rule = offset === 0 ? 'PEAK' : offset <= 3 ? 'PEAK_COUNT' : 'POST_PEAK';
       if (!o) stamp = 'NONE';
       else if (isMenstrual(o.bleeding)) stamp = 'RED';
-      else if (offset <= 3) stamp = 'WHITE';
+      else if (offset === 0) stamp = 'WHITE';
       else if (o.bleeding === 'SPOTTING') stamp = 'SPOTTING';
-      else stamp = bipStamp(o);
+      else stamp = bipStamp(o); // P+1..P+3 are drawn as a baby on green / yellow with the count
     } else if (!o) {
       phase = 'PRE_PEAK';
       rule = 'NO_DATA';
@@ -210,7 +272,11 @@ function interpret(raw: { date: string; observation: ObservationInput | null }[]
     }
 
     prev = { observation: o, rule };
-    return { ...base, stamp, phase, rule, fertility: FERTILITY[rule], changeCount };
+    const suggestedSymbol = o ? suggestSymbol(stamp, rule, o, base.isPeak, base.peakCount, changeCount) : null;
+    const symbol = o?.symbol ?? suggestedSymbol;
+    // A symbol chosen by the woman decides how the day is drawn on the chart.
+    const shownStamp = o?.symbol ? symbolParts(o.symbol).base : stamp;
+    return { ...base, stamp: shownStamp, phase, rule, fertility: FERTILITY[rule], changeCount, symbol, suggestedSymbol };
   });
 }
 

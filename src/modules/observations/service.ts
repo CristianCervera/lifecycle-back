@@ -1,7 +1,7 @@
 import { and, asc, eq, gte, lte } from 'drizzle-orm';
 import { db } from '../../db/client.js';
 import { observations, type Observation } from '../../db/schema.js';
-import { buildCycles, computeStats, type ObservationInput } from '../../domain/billings.js';
+import { buildCycles, computeStats, type ObservationInput, type SymbolCode } from '../../domain/billings.js';
 import { addDays, todayIso } from '../../domain/dates.js';
 import { getBip } from './charting.js';
 import { badRequest, notFound } from '../../lib/errors.js';
@@ -17,6 +17,7 @@ export const toObservationInput = (o: Observation): ObservationInput & { id: str
   peak: o.peak,
   intercourse: o.intercourse,
   notes: o.notes,
+  symbol: (o.symbol as SymbolCode | null) ?? null,
 });
 
 export async function listObservations(userId: string, range: { from?: string; to?: string } = {}) {
@@ -37,7 +38,8 @@ export async function listObservations(userId: string, range: { from?: string; t
 export async function upsertObservation(userId: string, date: string, data: ObservationData) {
   // Allow "tomorrow" to absorb timezone differences between client and server.
   if (date > addDays(todayIso(), 1)) throw badRequest('FUTURE_DATE');
-  const values = { ...data, notes: data.notes?.trim() || null };
+  // Choosing the «Peak» symbol marks the day as Peak.
+  const values = { ...data, notes: data.notes?.trim() || null, symbol: data.symbol ?? null, peak: data.peak || data.symbol === 'PEAK' };
   const [row] = await db
     .insert(observations)
     .values({ userId, date, ...values })

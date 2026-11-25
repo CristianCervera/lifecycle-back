@@ -33,7 +33,8 @@ describe('buildCycles', () => {
     expect(cycle!.peakDay).toBe(6);
     expect(cycle!.peakSource).toBe('AUTO');
     const stamps = cycle!.days.map((d) => d.stamp);
-    expect(stamps).toEqual(['RED', 'RED', 'GREEN', 'WHITE', 'WHITE', 'WHITE', 'WHITE', 'WHITE', 'WHITE', 'GREEN']);
+    expect(stamps).toEqual(['RED', 'RED', 'GREEN', 'WHITE', 'WHITE', 'WHITE', 'YELLOW', 'GREEN', 'GREEN', 'GREEN']);
+    expect(cycle!.days.map((d) => d.symbol)).toEqual(['BLEEDING', 'BLEEDING', 'DRY', 'FERTILE', 'FERTILE', 'PEAK', 'PEAK_DISCHARGE_1', 'PEAK_DRY_2', 'PEAK_DRY_3', 'DRY']);
     expect(cycle!.days.map((d) => d.peakCount)).toEqual([null, null, null, null, null, null, 1, 2, 3, null]);
     expect(cycle!.days[9]!.fertility).toBe('INFERTILE');
     expect(cycle!.days[2]!.fertility).toBe('BIP');

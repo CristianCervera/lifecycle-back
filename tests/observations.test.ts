@@ -72,3 +72,23 @@ describe('Basic Infertile Pattern (PBI)', () => {
     await request(app).put('/api/charting').set(auth).send({ bip: { sensation: 'SOAKED', mucus: 'NONE' } }).expect(400);
   });
 });
+
+describe('chart symbols', () => {
+  it('suggests the official symbol and keeps the one chosen by the woman', async () => {
+    const admin = await createAdmin();
+    const user = await createActiveUser(admin.token);
+    const auth = { Authorization: `Bearer ${user.token}` };
+    await request(app).put('/api/observations/2026-05-01').set(auth).send({ bleeding: 'HEAVY' });
+    await request(app).put('/api/observations/2026-05-02').set(auth).send({ sensation: 'DRY' });
+    const chosen = await request(app).put('/api/observations/2026-05-03').set(auth).send({ sensation: 'SLIPPERY', mucus: 'CLEAR_STRETCHY', symbol: 'PEAK' });
+    expect(chosen.body.observation).toMatchObject({ symbol: 'PEAK', peak: true });
+    await request(app).put('/api/observations/2026-05-04').set(auth).send({ sensation: 'MOIST', mucus: 'STICKY', symbol: 'PEAK_DRY_1' });
+
+    const { body } = await request(app).get('/api/cycles?today=2026-05-04').set(auth);
+    const days = body.cycles[0].days;
+    expect(days.map((d: { symbol: string }) => d.symbol)).toEqual(['BLEEDING', 'DRY', 'PEAK', 'PEAK_DRY_1']);
+    expect(days[3]).toMatchObject({ suggestedSymbol: 'PEAK_DISCHARGE_1', stamp: 'GREEN', peakCount: 1 });
+
+    await request(app).put('/api/observations/2026-05-04').set(auth).send({ symbol: 'NOT_A_STAMP' }).expect(400);
+  });
+});
