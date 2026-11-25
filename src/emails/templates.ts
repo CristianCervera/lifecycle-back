@@ -41,6 +41,24 @@ const copy = {
       expires: (m: number) => `Este enlace caduca en ${m} minutos. Si no lo has solicitado, ignora este correo.`,
     },
   },
+  couple: {
+    en: {
+      subject: (who: string) => `${who} wants to share their chart with you`,
+      title: (name: string) => `Hi ${name}`,
+      body: (who: string, rel: string) => `${who} has sent you a request on Lifecycle to share the cycle chart as ${rel}. Open the app to accept or decline it.`,
+      rel: { MARRIED: 'a married couple', PARTNER: 'a couple' },
+      cta: 'See the request',
+      footer: 'If you do not know this person, simply decline the request.',
+    },
+    es: {
+      subject: (who: string) => `${who} quiere compartir su gráfica contigo`,
+      title: (name: string) => `Hola ${name}`,
+      body: (who: string, rel: string) => `${who} te ha enviado una solicitud en Lifecycle para compartir la gráfica del ciclo como ${rel}. Abre la app para aceptarla o rechazarla.`,
+      rel: { MARRIED: 'matrimonio', PARTNER: 'pareja' },
+      cta: 'Ver la solicitud',
+      footer: 'Si no conoces a esta persona, simplemente rechaza la solicitud.',
+    },
+  },
 } as const;
 
 const escape = (s: string) =>
@@ -85,5 +103,16 @@ export function passwordResetEmail(p: { locale: Locale; name: string; url: strin
     subject: c.subject,
     html: layout(title, body, c.cta, p.url, c.expires(p.ttlMinutes)),
     text: `${title}\n\n${body}\n\n${c.cta}: ${p.url}\n\n${c.expires(p.ttlMinutes)}`,
+  };
+}
+
+export function coupleRequestEmail(p: { locale: Locale; name: string; requesterName: string; relationship: 'MARRIED' | 'PARTNER'; url: string }): Email {
+  const c = copy.couple[p.locale];
+  const title = c.title(p.name);
+  const body = c.body(p.requesterName, c.rel[p.relationship]);
+  return {
+    subject: c.subject(p.requesterName),
+    html: layout(title, body, c.cta, p.url, c.footer),
+    text: `${title}\n\n${body}\n\n${c.cta}: ${p.url}`,
   };
 }

@@ -3,6 +3,7 @@ import { db } from '../../db/client.js';
 import { observations, pushSubscriptions, reminders, users, type Locale } from '../../db/schema.js';
 import { isReminderDue, localNow } from '../../domain/reminders.js';
 import { getPushSender, type PushPayload } from '../../lib/push.js';
+import { chartUserId } from '../couples/service.js';
 
 const DEFAULTS = { enabled: false, time: '21:00', timeZone: 'Europe/Madrid' };
 
@@ -86,8 +87,8 @@ export async function runDueReminders(now = new Date()) {
     const [already] = await db
       .select({ id: observations.id })
       .from(observations)
-      .where(and(eq(observations.userId, reminder.userId), eq(observations.date, local.date)));
-    if (already) continue; // already charted today: no need to remind
+      .where(and(eq(observations.userId, await chartUserId(reminder.userId)), eq(observations.date, local.date)));
+    if (already) continue; // already charted today (by them or their partner): no need to remind
 
     if ((await sendToUser(reminder.userId, { ...texts[locale].reminder, url: `/log/${local.date}` })) > 0) sent++;
   }

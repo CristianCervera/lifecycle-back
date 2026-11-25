@@ -5,6 +5,7 @@ import { parse } from '../../middleware/validate.js';
 import { isoDate } from '../schemas.js';
 import { SYMBOLS } from '../../domain/billings.js';
 import * as service from './service.js';
+import { chartUserId } from '../couples/service.js';
 import { getBip, setBip } from './charting.js';
 
 export const bipSchema = z.object({
@@ -33,18 +34,18 @@ observationsRouter.use(requireAuth);
 
 observationsRouter.get('/', async (req, res) => {
   const range = parse(rangeSchema, req.query);
-  res.json({ observations: await service.listObservations(authId(req), range) });
+  res.json({ observations: await service.listObservations(await chartUserId(authId(req)), range) });
 });
 
 observationsRouter.put('/:date', async (req, res) => {
   const date = parse(isoDate, req.params.date);
   const data = parse(observationSchema, req.body);
-  res.json({ observation: await service.upsertObservation(authId(req), date, data) });
+  res.json({ observation: await service.upsertObservation(await chartUserId(authId(req)), date, data) });
 });
 
 observationsRouter.delete('/:date', async (req, res) => {
   const date = parse(isoDate, req.params.date);
-  await service.deleteObservation(authId(req), date);
+  await service.deleteObservation(await chartUserId(authId(req)), date);
   res.status(204).end();
 });
 
@@ -53,7 +54,7 @@ cyclesRouter.use(requireAuth);
 
 cyclesRouter.get('/', async (req, res) => {
   const q = parse(cyclesQuerySchema, req.query);
-  res.json(await service.getCycles(authId(req), q.today, q.limit));
+  res.json(await service.getCycles(await chartUserId(authId(req)), q.today, q.limit));
 });
 
 /** The user's Basic Infertile Pattern (PBI). */
@@ -61,10 +62,10 @@ export const chartingRouter = Router();
 chartingRouter.use(requireAuth);
 
 chartingRouter.get('/', async (req, res) => {
-  res.json({ bip: await getBip(authId(req)) });
+  res.json({ bip: await getBip(await chartUserId(authId(req))) });
 });
 
 chartingRouter.put('/', async (req, res) => {
   const body = parse(z.object({ bip: bipSchema }), req.body);
-  res.json({ bip: await setBip(authId(req), body.bip) });
+  res.json({ bip: await setBip(await chartUserId(authId(req)), body.bip) });
 });
