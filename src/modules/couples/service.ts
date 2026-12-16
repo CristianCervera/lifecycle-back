@@ -1,7 +1,7 @@
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
-import { couples, users, type Couple, type User } from '../../db/schema.js';
+import { couples, messages, observations, users, type Couple, type User } from '../../db/schema.js';
 import { coupleRequestEmail } from '../../emails/templates.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { getMailer } from '../../lib/mailer.js';
@@ -45,7 +45,6 @@ async function describe(c: Couple, viewerId: string) {
   return {
     id: c.id,
     status: c.status,
-    relationship: c.relationship,
     isRequester: c.requesterId === viewerId,
     /** True when the shared chart is the viewer's own chart. */
     ownsChart: c.chartOwnerId === viewerId,
@@ -74,10 +73,18 @@ async function assertFree(userId: string, code: string) {
   if (busy) throw conflict(code);
 }
 
-export async function requestCouple(
-  userId: string,
-  data: { email: string; relationship: 'MARRIED' | 'PARTNER'; chartOwner: 'ME' | 'PARTNER' },
-) {
+/**
+ * Whose chart becomes the shared one: the account that has records. If both or neither
+ * have them, the one who sent the request.
+ */
+async function pickChartOwner(requesterId: string, partnerId: string) {
+  const [requesterHas, partnerHas] = await Promise.all(
+    [requesterId, partnerId].map(async (id) => (await db.$count(observations, eq(observations.userId, id))) > 0),
+  );
+  return !requesterHas && partnerHas ? partnerId : requesterId;
+}
+
+export async function requestCouple(userId: string, data: { email: string }) {
   const me = await findUserById(userId);
   if (!me || me.role !== 'USER') throw forbidden();
   const partner = await findUserByEmail(data.email);
@@ -91,8 +98,8 @@ export async function requestCouple(
     .values({
       requesterId: me.id,
       partnerId: partner.id,
-      relationship: data.relationship,
-      chartOwnerId: data.chartOwner === 'ME' ? me.id : partner.id,
+      // Provisional: decided again when the link is accepted
+      chartOwnerId: await pickChartOwner(me.id, partner.id),
     })
     .returning();
 
@@ -102,7 +109,6 @@ export async function requestCouple(
       locale: partner.locale,
       name: partner.firstName,
       requesterName: `${me.firstName} ${me.lastName}`.trim(),
-      relationship: data.relationship,
       url: `${env.APP_URL}/settings`,
     });
     await getMailer().send({ to: partner.email, ...mail });
@@ -125,8 +131,20 @@ export async function acceptCouple(userId: string, id: string) {
   const row = await incomingRequest(userId, id);
   if (await acceptedCouple(userId)) throw conflict('ALREADY_IN_COUPLE');
   if (await acceptedCouple(row.requesterId)) throw conflict('PARTNER_IN_COUPLE');
+  const chartOwnerId = await pickChartOwner(row.requesterId, row.partnerId);
+  const otherId = chartOwnerId === row.requesterId ? row.partnerId : row.requesterId;
+  const [owner, other] = await Promise.all([findUserById(chartOwnerId), findUserById(otherId)]);
+  // Both accounts work with the same instructor (the chart owner's, or else the other one's)
+  const instructorId = owner?.adminId ?? other?.adminId ?? null;
   const [accepted] = await db.transaction(async (tx) => {
-    const updated = await tx.update(couples).set({ status: 'ACCEPTED', acceptedAt: new Date() }).where(eq(couples.id, id)).returning();
+    const updated = await tx
+      .update(couples)
+      .set({ status: 'ACCEPTED', acceptedAt: new Date(), chartOwnerId })
+      .where(eq(couples.id, id))
+      .returning();
+    if (instructorId) await tx.update(users).set({ adminId: instructorId }).where(or(eq(users.id, chartOwnerId), eq(users.id, otherId))!);
+    // One shared conversation with the instructor: the other account's messages join it
+    await tx.update(messages).set({ userId: chartOwnerId }).where(eq(messages.userId, otherId));
     // Any other pending request involving either of them is no longer valid.
     await tx
       .delete(couples)
@@ -155,10 +173,16 @@ export async function leaveCouple(userId: string) {
   if (deleted.length === 0) throw notFound();
 }
 
-/** Partner shown to instructors in the user page. */
+/** Members of the conversation / shared chart of `chartOwnerId` (1 or 2 user ids). */
+export async function chartMembers(chartOwnerId: string): Promise<string[]> {
+  const c = await acceptedCouple(chartOwnerId);
+  return c && c.chartOwnerId === chartOwnerId ? [c.requesterId, c.partnerId] : [chartOwnerId];
+}
+
+/** Linked account shown to instructors in the user page. */
 export async function partnerOf(userId: string) {
   const c = await acceptedCouple(userId);
   if (!c) return null;
   const other = await findUserById(c.requesterId === userId ? c.partnerId : c.requesterId);
-  return other ? { ...person(other), relationship: c.relationship, sharesTheirChart: c.chartOwnerId === other.id } : null;
+  return other ? { ...person(other), sharesTheirChart: c.chartOwnerId === other.id } : null;
 }

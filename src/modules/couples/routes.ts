@@ -13,10 +13,7 @@ coupleRouter.get('/', async (req, res) => {
 });
 
 coupleRouter.post('/requests', async (req, res) => {
-  const body = parse(
-    z.object({ email, relationship: z.enum(['MARRIED', 'PARTNER']), chartOwner: z.enum(['ME', 'PARTNER']) }),
-    req.body,
-  );
+  const body = parse(z.object({ email }), req.body);
   res.status(201).json({ couple: await service.requestCouple(authId(req), body) });
 });
 

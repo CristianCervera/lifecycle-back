@@ -16,10 +16,12 @@ chatRouter.use(requireAuth);
 chatRouter.get('/', async (req, res) => {
   const me = await findUserById(authId(req));
   if (!me) throw notFound();
-  const instructor = await chat.instructorOf(me);
+  const conversation = await chat.conversationOf(me.id);
+  const owner = conversation === me.id ? me : await findUserById(conversation);
+  const instructor = owner ? await chat.instructorOf(owner) : null;
   res.json({
     instructor: instructor ? { id: instructor.id, firstName: instructor.firstName, lastName: instructor.lastName } : null,
-    messages: await chat.listMessages(me.id, me.id),
+    messages: await chat.listMessages(conversation, me.id),
   });
 });
 
@@ -30,13 +32,17 @@ chatRouter.get('/unread', async (req, res) => {
 chatRouter.post('/', async (req, res) => {
   const me = await findUserById(authId(req));
   if (!me || me.role !== 'USER') throw notFound();
-  if (!(await chat.instructorOf(me))) throw notFound('NO_INSTRUCTOR');
+  const conversation = await chat.conversationOf(me.id);
+  const owner = conversation === me.id ? me : await findUserById(conversation);
+  if (!owner || !(await chat.instructorOf(owner))) throw notFound('NO_INSTRUCTOR');
   const body = parse(messageSchema, req.body);
-  res.status(201).json({ message: await chat.sendMessage(me.id, me, body.body, body.date ?? null) });
+  res.status(201).json({ message: await chat.sendMessage(conversation, me, body.body, body.date ?? null) });
 });
 
 chatRouter.post('/read', async (req, res) => {
-  await chat.markRead(authId(req), authId(req));
+  const me = await findUserById(authId(req));
+  if (!me) throw notFound();
+  await chat.markRead(await chat.conversationOf(me.id), me);
   res.status(204).end();
 });
 

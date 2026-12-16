@@ -43,18 +43,16 @@ const copy = {
   },
   couple: {
     en: {
-      subject: (who: string) => `${who} wants to share their chart with you`,
+      subject: (who: string) => `${who} wants to link their account with yours`,
       title: (name: string) => `Hi ${name}`,
-      body: (who: string, rel: string) => `${who} has sent you a request on Lifecycle to share the cycle chart as ${rel}. Open the app to accept or decline it.`,
-      rel: { MARRIED: 'a married couple', PARTNER: 'a couple' },
+      body: (who: string) => `${who} has sent you a request on Lifecycle to link your accounts: you will both see the same chart and share the chat with the same instructor. Open the app to accept or decline it.`,
       cta: 'See the request',
       footer: 'If you do not know this person, simply decline the request.',
     },
     es: {
-      subject: (who: string) => `${who} quiere compartir su gráfica contigo`,
+      subject: (who: string) => `${who} quiere vincular su cuenta con la tuya`,
       title: (name: string) => `Hola ${name}`,
-      body: (who: string, rel: string) => `${who} te ha enviado una solicitud en Lifecycle para compartir la gráfica del ciclo como ${rel}. Abre la app para aceptarla o rechazarla.`,
-      rel: { MARRIED: 'matrimonio', PARTNER: 'pareja' },
+      body: (who: string) => `${who} te ha enviado una solicitud en Lifecycle para vincular vuestras cuentas: las dos veréis la misma gráfica y compartiréis el chat con el mismo instructor. Abre la app para aceptarla o rechazarla.`,
       cta: 'Ver la solicitud',
       footer: 'Si no conoces a esta persona, simplemente rechaza la solicitud.',
     },
@@ -106,10 +104,10 @@ export function passwordResetEmail(p: { locale: Locale; name: string; url: strin
   };
 }
 
-export function coupleRequestEmail(p: { locale: Locale; name: string; requesterName: string; relationship: 'MARRIED' | 'PARTNER'; url: string }): Email {
+export function coupleRequestEmail(p: { locale: Locale; name: string; requesterName: string; url: string }): Email {
   const c = copy.couple[p.locale];
   const title = c.title(p.name);
-  const body = c.body(p.requesterName, c.rel[p.relationship]);
+  const body = c.body(p.requesterName);
   return {
     subject: c.subject(p.requesterName),
     html: layout(title, body, c.cta, p.url, c.footer),

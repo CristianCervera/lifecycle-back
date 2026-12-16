@@ -56,7 +56,7 @@ adminRouter.get('/users/:id', async (req, res) => {
   res.json({
     user: toPublicUser(user),
     instructor: instructor ? { id: instructor.id, firstName: instructor.firstName, lastName: instructor.lastName } : null,
-    partner: await partnerOf(user.id),
+    linkedAccount: await partnerOf(user.id),
   });
 });
 
@@ -111,19 +111,20 @@ adminRouter.put('/users/:id/charting', async (req, res) => {
 /** Chat with a user (their instructor, or a superadmin). */
 adminRouter.get('/users/:id/chat', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  res.json({ messages: await chat.listMessages(user.id, authId(req)) });
+  res.json({ messages: await chat.listMessages(await chat.conversationOf(user.id), authId(req)) });
 });
 
 adminRouter.post('/users/:id/chat', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
   const body = parse(messageSchema, req.body);
   const me = await findUserById(authId(req));
-  res.status(201).json({ message: await chat.sendMessage(user.id, me!, body.body, body.date ?? null) });
+  res.status(201).json({ message: await chat.sendMessage(await chat.conversationOf(user.id), me!, body.body, body.date ?? null) });
 });
 
 adminRouter.post('/users/:id/chat/read', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  await chat.markRead(user.id, authId(req));
+  const me = await findUserById(authId(req));
+  await chat.markRead(await chat.conversationOf(user.id), me!);
   res.status(204).end();
 });
 

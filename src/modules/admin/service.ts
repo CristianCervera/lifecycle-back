@@ -218,7 +218,7 @@ export async function listUsers(actorId: string, filters: { role?: 'USER' | 'ADM
         .orderBy(asc(observations.date))
     : [];
   const bips = await getBips(charting);
-  const unread = await unreadFromUsers(rows.map((r) => r.user.id));
+  const unread = await unreadFromUsers([...new Set(rows.map((r) => chartOf.get(r.user.id) ?? r.user.id))]);
   const byUser = new Map<string, ObservationInput[]>();
   for (const o of recent) {
     const list = byUser.get(o.userId) ?? [];
@@ -244,7 +244,7 @@ export async function listUsers(actorId: string, filters: { role?: 'USER' | 'ADM
       instructor: row.instructor?.id ? row.instructor : null,
       assignedUsers: u.role === 'ADMIN' ? Number(row.assignedUsers ?? 0) : null,
       /** Messages from this user the instructor has not read yet. */
-      unreadMessages: unread.get(u.id) ?? 0,
+      unreadMessages: unread.get(owner) ?? 0,
     };
   });
 }

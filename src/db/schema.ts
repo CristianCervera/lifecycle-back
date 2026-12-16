@@ -169,10 +169,9 @@ export const chartingProfiles = pgTable('charting_profiles', {
   ...timestamps,
 });
 
-export const relationshipEnum = pgEnum('relationship', ['MARRIED', 'PARTNER']);
 export const coupleStatusEnum = pgEnum('couple_status', ['PENDING', 'ACCEPTED']);
 
-/** Two users that share one chart (the chart of `chartOwnerId`). */
+/** Two linked accounts that share one chart (the chart of `chartOwnerId`), one instructor and one chat. */
 export const couples = pgTable(
   'couples',
   {
@@ -183,9 +182,8 @@ export const couples = pgTable(
     partnerId: uuid('partner_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    relationship: relationshipEnum('relationship').notNull(),
     status: coupleStatusEnum('status').notNull().default('PENDING'),
-    /** Whose chart is shared (one of the two members). */
+    /** Whose chart is shared (one of the two members): decided from the data when the link is accepted. */
     chartOwnerId: uuid('chart_owner_id').notNull(),
     acceptedAt: timestamp('accepted_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
