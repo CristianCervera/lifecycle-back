@@ -6,6 +6,8 @@ import { findUserById } from '../auth/service.js';
 import { chartUserId, partnerOf } from '../couples/service.js';
 import * as chat from '../chat/service.js';
 import { messageSchema } from '../chat/routes.js';
+import * as consent from '../consent/service.js';
+import { sendPdf } from '../consent/routes.js';
 import * as observations from '../observations/service.js';
 import { bipSchema, cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
 import { getBip, setBip } from '../observations/charting.js';
@@ -87,25 +89,45 @@ adminRouter.post('/users/:id/resend-invitation', async (req, res) => {
 
 adminRouter.get('/users/:id/observations', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  res.json({ observations: await observations.listObservations(await chartUserId(user.id), parse(rangeSchema, req.query)) });
+  const owner = await chartUserId(user.id);
+  await consent.assertConsent(owner);
+  res.json({ observations: await observations.listObservations(owner, parse(rangeSchema, req.query)) });
 });
 
 adminRouter.get('/users/:id/cycles', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
   const q = parse(cyclesQuerySchema, req.query);
-  res.json(await observations.getCycles(await chartUserId(user.id), q.today, q.limit));
+  const owner = await chartUserId(user.id);
+  await consent.assertConsent(owner);
+  res.json(await observations.getCycles(owner, q.today, q.limit));
 });
 
 adminRouter.get('/users/:id/charting', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  res.json({ bip: await getBip(await chartUserId(user.id)) });
+  const owner = await chartUserId(user.id);
+  await consent.assertConsent(owner);
+  res.json({ bip: await getBip(owner) });
 });
 
 /** The instructor helps identify the user's Basic Infertile Pattern. */
 adminRouter.put('/users/:id/charting', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
   const body = parse(z.object({ bip: bipSchema }), req.body);
-  res.json({ bip: await setBip(await chartUserId(user.id), body.bip) });
+  const owner = await chartUserId(user.id);
+  await consent.assertConsent(owner);
+  res.json({ bip: await setBip(owner, body.bip) });
+});
+
+/** Consent signed by the user for their instructor (with the history of previous ones). */
+adminRouter.get('/users/:id/consent', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  res.json({ ...(await consent.consentState(user.id)), history: await consent.history(user.id) });
+});
+
+adminRouter.get('/users/:id/consent/:consentId/pdf', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  const row = await consent.signedFile(user.id, parse(uuid, req.params.consentId));
+  sendPdf(res, row.signedPdf!, `consentimiento-firmado-${row.code}.pdf`);
 });
 
 /** Chat with a user (their instructor, or a superadmin). */

@@ -39,6 +39,8 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional().transform((v) => (v ? v : undefined)),
   VAPID_PRIVATE_KEY: z.string().optional().transform((v) => (v ? v : undefined)),
   VAPID_SUBJECT: z.string().default('mailto:no-reply@lifecycle.app'),
+  /** Name shown as organisation in the consent document. */
+  CONSENT_ORGANIZATION: z.string().default('Lifecycle'),
   /** Secret for the external cron that triggers reminders (POST /api/internal/reminders/run). */
   CRON_SECRET: z.string().optional().transform((v) => (v ? v : undefined)),
 });

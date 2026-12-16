@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm';
 import {
   boolean,
+  customType,
   date,
   index,
   pgEnum,
@@ -214,3 +215,49 @@ export const messages = pgTable(
   (t) => [index('messages_user_created_idx').on(t.userId, t.createdAt)],
 );
 export type Message = typeof messages.$inferSelect;
+
+/** Binary column (PDF files). */
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => 'bytea',
+  fromDriver: (value) => Buffer.from(value),
+  toDriver: (value) => value,
+});
+
+export const consentStatusEnum = pgEnum('consent_status', ['PENDING', 'SIGNED']);
+
+/**
+ * Consent of a user for their instructor, signed with a digital certificate (PAdES).
+ * One row per document issued; the signed PDF is kept as uploaded.
+ */
+export const consents = pgTable(
+  'consents',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    /** Instructor the consent is given to. */
+    instructorId: uuid('instructor_id').references(() => users.id, { onDelete: 'set null' }),
+    /** Unique code printed in the document: ties the signed file to this row. */
+    code: varchar('code', { length: 32 }).notNull(),
+    status: consentStatusEnum('status').notNull().default('PENDING'),
+    locale: localeEnum('locale').notNull(),
+    originalPdf: bytea('original_pdf').notNull(),
+    originalSha256: varchar('original_sha256', { length: 64 }).notNull(),
+    signedPdf: bytea('signed_pdf'),
+    signedSha256: varchar('signed_sha256', { length: 64 }),
+    signerName: text('signer_name'),
+    /** Certificate serialNumber attribute (in Spanish certificates, usually the NIF). */
+    signerSerial: varchar('signer_serial', { length: 100 }),
+    signerIssuer: text('signer_issuer'),
+    certValidFrom: timestamp('cert_valid_from', { withTimezone: true }),
+    certValidTo: timestamp('cert_valid_to', { withTimezone: true }),
+    signedAt: timestamp('signed_at', { withTimezone: true }),
+    /** The signed file is exactly the issued document plus the signature (incremental update). */
+    originalIntact: boolean('original_intact'),
+    uploadedAt: timestamp('uploaded_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('consents_code_unique').on(t.code), index('consents_user_idx').on(t.userId)],
+);
+export type Consent = typeof consents.$inferSelect;

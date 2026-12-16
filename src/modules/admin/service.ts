@@ -13,6 +13,7 @@ import { toObservationInput } from '../observations/service.js';
 import { getBips } from '../observations/charting.js';
 import { chartUserIds } from '../couples/service.js';
 import { unreadFromUsers } from '../chat/service.js';
+import { pendingConsents } from '../consent/service.js';
 import { issueToken, revokeTokens } from '../tokens.js';
 import { toPublicUser } from '../users.js';
 
@@ -218,6 +219,7 @@ export async function listUsers(actorId: string, filters: { role?: 'USER' | 'ADM
         .orderBy(asc(observations.date))
     : [];
   const bips = await getBips(charting);
+  const pending = await pendingConsents(rows.map((r) => r.user));
   const unread = await unreadFromUsers([...new Set(rows.map((r) => chartOf.get(r.user.id) ?? r.user.id))]);
   const byUser = new Map<string, ObservationInput[]>();
   for (const o of recent) {
@@ -229,10 +231,14 @@ export async function listUsers(actorId: string, filters: { role?: 'USER' | 'ADM
   return rows.map((row) => {
     const u = row.user;
     const owner = chartOf.get(u.id) ?? u.id;
-    const cycle = u.role === 'USER' ? buildCycles(byUser.get(owner) ?? [], today, bips.get(owner)).at(-1) : undefined;
+    // Without the owner's consent the instructor does not see anything of the chart
+    const hidden = pending.has(owner);
+    const cycle = u.role === 'USER' && !hidden ? buildCycles(byUser.get(owner) ?? [], today, bips.get(owner)).at(-1) : undefined;
     return {
       ...toPublicUser(u),
-      lastObservation: owner !== u.id ? (byUser.get(owner)?.at(-1)?.date ?? null) : (row.lastObservation ?? null),
+      lastObservation: hidden ? null : owner !== u.id ? (byUser.get(owner)?.at(-1)?.date ?? null) : (row.lastObservation ?? null),
+      /** The user has not signed the consent for their instructor yet. */
+      consentPending: pending.has(u.id),
       currentCycle: cycle
         ? {
             startDate: cycle.startDate,

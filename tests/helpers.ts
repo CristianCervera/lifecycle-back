@@ -1,7 +1,8 @@
 import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { db } from '../src/db/client.js';
-import { users } from '../src/db/schema.js';
+import { eq } from 'drizzle-orm';
+import { consents, users } from '../src/db/schema.js';
 import { hashPassword } from '../src/lib/security.js';
 import { setMailer, type MailMessage } from '../src/lib/mailer.js';
 
@@ -35,7 +36,7 @@ export function lastLinkToken(path: string) {
 }
 
 /** Admin invites a user and the user completes registration. */
-export async function createActiveUser(adminToken: string, password = 'User12345') {
+export async function createActiveUser(adminToken: string, password = 'User12345', { consent = true } = {}) {
   const email = `user${++seq}@test.dev`;
   const invite = await request(app)
     .post('/api/admin/users')
@@ -43,5 +44,24 @@ export async function createActiveUser(adminToken: string, password = 'User12345
     .send({ email, firstName: 'Lucía', locale: 'es' });
   const token = lastLinkToken('invite');
   const accept = await request(app).post(`/api/auth/invitations/${token}/accept`).send({ password });
+  if (consent) await grantConsent(invite.body.user.id);
   return { email, id: invite.body.user.id as string, token: accept.body.accessToken as string };
+}
+
+/** Stores a signed consent of the user for their current instructor (skips the certificate flow). */
+export async function grantConsent(userId: string) {
+  const [user] = await db.select().from(users).where(eq(users.id, userId));
+  if (!user?.adminId) return;
+  await db.insert(consents).values({
+    userId,
+    instructorId: user.adminId,
+    code: `LC-T${++seq}-${Math.random().toString(36).slice(2, 8)}`.toUpperCase(),
+    status: 'SIGNED',
+    locale: 'es',
+    originalPdf: Buffer.from('%PDF-test'),
+    originalSha256: 'test',
+    signedPdf: Buffer.from('%PDF-test'),
+    signedAt: new Date(),
+    uploadedAt: new Date(),
+  });
 }

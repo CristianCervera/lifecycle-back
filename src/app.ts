@@ -10,6 +10,7 @@ import { chatRouter } from './modules/chat/routes.js';
 import { chartingRouter, cyclesRouter, observationsRouter } from './modules/observations/routes.js';
 import { internalRouter, pushRouter, remindersRouter } from './modules/reminders/routes.js';
 import { coupleRouter } from './modules/couples/routes.js';
+import { consentRouter } from './modules/consent/routes.js';
 
 export function createApp() {
   const app = express();
@@ -30,6 +31,7 @@ export function createApp() {
   app.use('/api/chat', chatRouter);
   app.use('/api/admin', adminRouter);
   app.use('/api/couple', coupleRouter);
+  app.use('/api/consent', consentRouter);
   app.use('/api/push', pushRouter);
   app.use('/api/reminders', remindersRouter);
   app.use('/api/internal', internalRouter);

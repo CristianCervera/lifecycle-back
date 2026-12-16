@@ -1,7 +1,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
-import { messages, observations, users, type Locale, type User } from '../../db/schema.js';
+import { consents, messages, observations, users, type Locale, type User } from '../../db/schema.js';
 import { passwordResetEmail } from '../../emails/templates.js';
 import { badRequest, forbidden, gone, notFound, unauthorized } from '../../lib/errors.js';
 import { getMailer } from '../../lib/mailer.js';
@@ -151,14 +151,20 @@ export async function deleteOwnAccount(userId: string, password: string) {
 export async function exportOwnData(userId: string) {
   const user = await findUserById(userId);
   if (!user) throw notFound();
-  const [obs, fb] = await Promise.all([
+  const [obs, fb, signed] = await Promise.all([
     db.select().from(observations).where(eq(observations.userId, userId)).orderBy(asc(observations.date)),
     db.select().from(messages).where(eq(messages.userId, userId)).orderBy(asc(messages.createdAt)),
+    db
+      .select({ code: consents.code, instructorId: consents.instructorId, signerName: consents.signerName, signerSerial: consents.signerSerial, signedAt: consents.signedAt, signedSha256: consents.signedSha256 })
+      .from(consents)
+      .where(eq(consents.userId, userId)),
   ]);
   return {
     exportedAt: new Date().toISOString(),
     profile: toPublicUser(user),
     observations: obs.map(({ userId: _u, id: _i, ...o }) => o),
     messages: fb.map(({ userId: _u, ...m }) => ({ ...m, mine: m.senderId === userId })),
+    /** The signed PDFs can be downloaded from the app; here, their metadata. */
+    consents: signed.filter((c) => c.signedAt),
   };
 }
