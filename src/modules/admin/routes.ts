@@ -16,7 +16,7 @@ import * as observations from '../observations/service.js';
 import { bipSchema, cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
 import { getBip, setBip } from '../observations/charting.js';
 import { chartPdf, exportQuerySchema } from '../observations/export.js';
-import { email, isoDate, locale, name, uuid } from '../schemas.js';
+import { email, isoDate, locale, name, password, uuid } from '../schemas.js';
 import { toPublicUser } from '../users.js';
 import * as admin from './service.js';
 
@@ -51,6 +51,7 @@ adminRouter.post('/users', async (req, res) => {
       locale: locale.default('es'),
       role: z.enum(['USER', 'ADMIN']).optional(),
       adminId: uuid.nullish(),
+      password,
     }),
     req.body,
   );
@@ -77,6 +78,7 @@ adminRouter.patch('/users/:id', async (req, res) => {
       locale: locale.optional(),
       role: z.enum(['USER', 'ADMIN']).optional(),
       adminId: uuid.nullable().optional(),
+      password: password.optional(),
     }),
     req.body,
   );
@@ -86,10 +88,6 @@ adminRouter.patch('/users/:id', async (req, res) => {
 adminRouter.delete('/users/:id', async (req, res) => {
   await admin.deleteUser(authId(req), parse(uuid, req.params.id));
   res.status(204).end();
-});
-
-adminRouter.post('/users/:id/resend-invitation', async (req, res) => {
-  res.json(await admin.resendInvitation(authId(req), parse(uuid, req.params.id)));
 });
 
 adminRouter.get('/users/:id/observations', async (req, res) => {

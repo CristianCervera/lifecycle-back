@@ -7,28 +7,28 @@ interface Email {
 }
 
 const copy = {
-  invitation: {
+  created: {
     en: {
-      subject: 'You have been invited to Lifecycle',
+      subject: 'Your Lifecycle account is ready',
+      instructorSubject: 'Your Lifecycle instructor account is ready',
       title: (name: string) => `Hi ${name}, welcome to Lifecycle 🌿`,
-      body: (admin: string) =>
-        `${admin} has invited you to chart your cycle with the Billings Ovulation Method. Click the button below to choose your password and complete your registration.`,
-      cta: 'Complete my registration',
-      expires: (h: number) => `This link expires in ${h} hours.`,
-      instructorSubject: 'You have been invited to Lifecycle as an instructor',
-      instructorBody: (admin: string) =>
-        `${admin} has added you to Lifecycle as a Billings Ovulation Method instructor. You will be able to follow the charts of the people you accompany, chat with them and schedule appointments. Click the button below to choose your password and complete your registration.`,
+      body: (creator: string, email: string) =>
+        `${creator} has created your account to chart your cycle with the Billings Ovulation Method. Sign in with ${email} and the password they gave you; you can change it in Settings. If you don't have it, use “Forgot your password?” on the sign-in page.`,
+      instructorBody: (creator: string, email: string) =>
+        `${creator} has created your Billings Ovulation Method instructor account: you will follow the charts of the people you accompany, chat with them and schedule appointments. Sign in with ${email} and the password they gave you; you can change it in Settings. If you don't have it, use “Forgot your password?” on the sign-in page.`,
+      cta: 'Sign in',
+      footer: 'If you were not expecting this email, you can ignore it.',
     },
     es: {
-      subject: 'Te han invitado a Lifecycle',
+      subject: 'Tu cuenta de Lifecycle está lista',
+      instructorSubject: 'Tu cuenta de instructor en Lifecycle está lista',
       title: (name: string) => `Hola ${name}, te damos la bienvenida a Lifecycle 🌿`,
-      body: (admin: string) =>
-        `${admin} te ha invitado a registrar tu ciclo con el Método de la Ovulación Billings. Pulsa el botón para elegir tu contraseña y completar tu registro.`,
-      cta: 'Completar mi registro',
-      expires: (h: number) => `Este enlace caduca en ${h} horas.`,
-      instructorSubject: 'Te han invitado a Lifecycle como instructor',
-      instructorBody: (admin: string) =>
-        `${admin} te ha dado de alta en Lifecycle como instructor del Método de la Ovulación Billings. Podrás seguir las gráficas de las personas a las que acompañas, hablar con ellas y agendar citas. Pulsa el botón para elegir tu contraseña y completar tu registro.`,
+      body: (creator: string, email: string) =>
+        `${creator} ha creado tu cuenta para registrar tu ciclo con el Método de la Ovulación Billings. Entra con ${email} y la contraseña que te ha facilitado; puedes cambiarla en Ajustes. Si no la tienes, usa «¿Olvidaste tu contraseña?» en la pantalla de acceso.`,
+      instructorBody: (creator: string, email: string) =>
+        `${creator} ha creado tu cuenta de instructor del Método de la Ovulación Billings: podrás seguir las gráficas de las personas a las que acompañas, hablar con ellas y agendar citas. Entra con ${email} y la contraseña que te ha facilitado; puedes cambiarla en Ajustes. Si no la tienes, usa «¿Olvidaste tu contraseña?» en la pantalla de acceso.`,
+      cta: 'Entrar en Lifecycle',
+      footer: 'Si no esperabas este correo, puedes ignorarlo.',
     },
   },
   reset: {
@@ -88,14 +88,14 @@ function layout(title: string, body: string, cta: string, url: string, footer: s
 </body></html>`;
 }
 
-export function invitationEmail(p: { locale: Locale; name: string; adminName: string; url: string; ttlHours: number; instructor?: boolean }): Email {
-  const c = copy.invitation[p.locale];
+export function accountCreatedEmail(p: { locale: Locale; name: string; creatorName: string; email: string; url: string; instructor?: boolean }): Email {
+  const c = copy.created[p.locale];
   const title = c.title(p.name);
-  const body = p.instructor ? c.instructorBody(p.adminName) : c.body(p.adminName);
+  const body = p.instructor ? c.instructorBody(p.creatorName, p.email) : c.body(p.creatorName, p.email);
   return {
     subject: p.instructor ? c.instructorSubject : c.subject,
-    html: layout(title, body, c.cta, p.url, c.expires(p.ttlHours)),
-    text: `${title}\n\n${body}\n\n${c.cta}: ${p.url}\n\n${c.expires(p.ttlHours)}`,
+    html: layout(title, body, c.cta, p.url, c.footer),
+    text: `${title}\n\n${body}\n\n${c.cta}: ${p.url}`,
   };
 }
 

@@ -28,8 +28,8 @@ describe('adding registered accounts to the tutoring', () => {
     const req1 = await request(app).post('/api/couple/requests').set(as(a.token)).send({ email: b.email }).expect(201);
     await request(app).post(`/api/couple/requests/${req1.body.couple.id}/accept`).set(as(b.token)).expect(200);
 
-    // Inviting the address tells the instructor to add it instead
-    const invite = await request(app).post('/api/admin/users').set(as(instructor.token)).send({ email: a.email, firstName: 'X', locale: 'es' }).expect(409);
+    // Creating the address again tells the instructor to add it instead
+    const invite = await request(app).post('/api/admin/users').set(as(instructor.token)).send({ email: a.email, firstName: 'X', locale: 'es', password: 'Secret123' }).expect(409);
     expect(invite.body.error.code).toBe('USER_EXISTS_UNASSIGNED');
 
     const claim = await request(app).post('/api/admin/users/claim').set(as(instructor.token)).send({ email: a.email.toUpperCase() }).expect(200);

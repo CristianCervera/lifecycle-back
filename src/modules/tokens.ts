@@ -3,7 +3,7 @@ import { db } from '../db/client.js';
 import { tokens } from '../db/schema.js';
 import { createOpaqueToken, hashToken } from '../lib/security.js';
 
-type TokenType = 'INVITATION' | 'PASSWORD_RESET' | 'REFRESH';
+type TokenType = 'PASSWORD_RESET' | 'REFRESH';
 
 export async function issueToken(userId: string, type: TokenType, ttlMs: number) {
   const { token, hash } = createOpaqueToken();

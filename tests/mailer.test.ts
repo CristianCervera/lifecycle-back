@@ -26,29 +26,16 @@ describe('email delivery', () => {
     await expect(new ResendMailer('re_test').send({ to: 'a@test.dev', subject: 's', html: '', text: '' })).rejects.toThrow(/403/);
   });
 
-  it('keeps the invitation and returns the link when the email fails', async () => {
+  it('creates the account even if the welcome email fails', async () => {
     const admin = await createAdmin();
     vi.spyOn(console, 'error').mockImplementation(() => {});
     setMailer({ send: async () => Promise.reject(new Error('SMTP blocked')) });
     const res = await request(app)
       .post('/api/admin/users')
       .set('Authorization', `Bearer ${admin.token}`)
-      .send({ email: 'nomail@test.dev', firstName: 'N' });
+      .send({ email: 'nomail@test.dev', firstName: 'N', password: 'Secret123' });
     expect(res.status).toBe(201);
     expect(res.body.emailSent).toBe(false);
-    expect(res.body.invitationUrl).toMatch(/^http:\/\/app\.test\/invite\/[\w-]+$/);
-
-    const token = res.body.invitationUrl.split('/').pop();
-    await request(app).post(`/api/auth/invitations/${token}/accept`).send({ password: 'Secret123' }).expect(200);
-  });
-
-  it('does not expose the link when the email was sent', async () => {
-    const admin = await createAdmin();
-    const res = await request(app)
-      .post('/api/admin/users')
-      .set('Authorization', `Bearer ${admin.token}`)
-      .send({ email: 'ok@test.dev', firstName: 'O' });
-    expect(res.body).toMatchObject({ emailSent: true });
-    expect(res.body.invitationUrl).toBeUndefined();
+    await request(app).post('/api/auth/login').send({ email: 'nomail@test.dev', password: 'Secret123' }).expect(200);
   });
 });

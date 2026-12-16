@@ -1,31 +1,27 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { app, createActiveUser, createAdmin, createSuperadmin, lastLinkToken, outbox } from './helpers.js';
+import { app, createActiveUser, createAdmin, createSuperadmin, outbox } from './helpers.js';
 
 const as = (token: string) => ({ Authorization: `Bearer ${token}` });
 
-async function activate(id: string) {
-  const token = lastLinkToken('invite');
-  await request(app).post(`/api/auth/invitations/${token}/accept`).send({ password: 'Secret123' }).expect(200);
-  return id;
-}
 
 describe('roles: superadmin / admin (instructor) / user', () => {
   it('the administrator creates instructors and users and assigns instructors', async () => {
     const sa = await createSuperadmin();
-    const created = await request(app).post('/api/admin/users').set(as(sa.token)).send({ email: 'inst@test.dev', firstName: 'Inés', role: 'ADMIN' });
+    const created = await request(app).post('/api/admin/users').set(as(sa.token)).send({ email: 'inst@test.dev', firstName: 'Inés', role: 'ADMIN', password: 'Secret123' });
     expect(created.status).toBe(201);
-    expect(created.body.user).toMatchObject({ role: 'ADMIN', adminId: null });
-    // The instructor receives an instructor invitation, not the one for users
-    expect(outbox.at(-1)).toMatchObject({ to: 'inst@test.dev', subject: 'Te han invitado a Lifecycle como instructor' });
-    expect(outbox.at(-1)!.text).toContain('como instructor');
+    expect(created.body.user).toMatchObject({ role: 'ADMIN', adminId: null, status: 'ACTIVE' });
+    // The instructor receives the instructor welcome, not the one for users (and never the password)
+    expect(outbox.at(-1)).toMatchObject({ to: 'inst@test.dev', subject: 'Tu cuenta de instructor en Lifecycle está lista' });
+    expect(outbox.at(-1)!.text).toContain('cuenta de instructor');
     expect(outbox.at(-1)!.text).not.toContain('registrar tu ciclo');
-    const instructorId = await activate(created.body.user.id);
+    expect(outbox.at(-1)!.text).not.toContain('Secret123');
+    const instructorId = created.body.user.id as string;
 
     const user = await request(app)
       .post('/api/admin/users')
       .set(as(sa.token))
-      .send({ email: 'alumna@test.dev', firstName: 'Ana', adminId: instructorId });
+      .send({ email: 'alumna@test.dev', firstName: 'Ana', adminId: instructorId, password: 'Secret123' });
     expect(user.body.user).toMatchObject({ role: 'USER', adminId: instructorId });
 
     const instructors = await request(app).get('/api/admin/instructors').set(as(sa.token));
@@ -83,9 +79,9 @@ describe('roles: superadmin / admin (instructor) / user', () => {
     const b = await createAdmin();
     const userOfB = await createActiveUser(b.token);
 
-    const createAdminTry = await request(app).post('/api/admin/users').set(as(a.token)).send({ email: 'x@test.dev', firstName: 'X', role: 'ADMIN' });
+    const createAdminTry = await request(app).post('/api/admin/users').set(as(a.token)).send({ email: 'x@test.dev', firstName: 'X', role: 'ADMIN', password: 'Secret123' });
     expect(createAdminTry.status).toBe(403);
-    const assignOther = await request(app).post('/api/admin/users').set(as(a.token)).send({ email: 'y@test.dev', firstName: 'Y', adminId: b.user.id });
+    const assignOther = await request(app).post('/api/admin/users').set(as(a.token)).send({ email: 'y@test.dev', firstName: 'Y', adminId: b.user.id, password: 'Secret123' });
     expect(assignOther.status).toBe(403);
 
     await request(app).get(`/api/admin/users/${userOfB.id}`).set(as(a.token)).expect(404);
@@ -100,11 +96,12 @@ describe('roles: superadmin / admin (instructor) / user', () => {
     await request(app).patch(`/api/admin/users/${mine.id}`).set(as(a.token)).send({ role: 'ADMIN' }).expect(403);
   });
 
-  it('changing the email of a pending user re-sends the invitation', async () => {
+  it('changing the email keeps the password and rejects addresses in use', async () => {
     const a = await createAdmin();
-    const created = await request(app).post('/api/admin/users').set(as(a.token)).send({ email: 'typo@test.dev', firstName: 'T' });
-    const res = await request(app).patch(`/api/admin/users/${created.body.user.id}`).set(as(a.token)).send({ email: 'fixed@test.dev' });
-    expect(res.body.invitation).toMatchObject({ emailSent: true });
-    await request(app).post('/api/admin/users').set(as(a.token)).send({ email: 'fixed@test.dev', firstName: 'Dup' }).expect(409);
+    const created = await request(app).post('/api/admin/users').set(as(a.token)).send({ email: 'typo@test.dev', firstName: 'T', password: 'Secret123' });
+    const res = await request(app).patch(`/api/admin/users/${created.body.user.id}`).set(as(a.token)).send({ email: 'fixed@test.dev' }).expect(200);
+    expect(res.body.invitation).toBeUndefined();
+    await request(app).post('/api/auth/login').send({ email: 'fixed@test.dev', password: 'Secret123' }).expect(200);
+    await request(app).post('/api/admin/users').set(as(a.token)).send({ email: 'fixed@test.dev', firstName: 'Dup', password: 'Secret123' }).expect(409);
   });
 });

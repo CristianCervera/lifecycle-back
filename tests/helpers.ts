@@ -35,17 +35,17 @@ export function lastLinkToken(path: string) {
   return match[1]!;
 }
 
-/** Admin invites a user and the user completes registration. */
+/** Staff creates a user with an initial password and the user signs in. */
 export async function createActiveUser(adminToken: string, password = 'User12345', { consent = true } = {}) {
   const email = `user${++seq}@test.dev`;
-  const invite = await request(app)
+  const created = await request(app)
     .post('/api/admin/users')
     .set('Authorization', `Bearer ${adminToken}`)
-    .send({ email, firstName: 'Lucía', locale: 'es' });
-  const token = lastLinkToken('invite');
-  const accept = await request(app).post(`/api/auth/invitations/${token}/accept`).send({ password });
-  if (consent) await grantConsent(invite.body.user.id);
-  return { email, id: invite.body.user.id as string, token: accept.body.accessToken as string };
+    .send({ email, firstName: 'Lucía', locale: 'es', password });
+  if (created.status !== 201) throw new Error(`createActiveUser: ${created.status} ${JSON.stringify(created.body)}`);
+  const login = await request(app).post('/api/auth/login').send({ email, password });
+  if (consent) await grantConsent(created.body.user.id);
+  return { email, id: created.body.user.id as string, token: login.body.accessToken as string };
 }
 
 /** Stores a signed consent of the user for their current instructor (skips the certificate flow). */

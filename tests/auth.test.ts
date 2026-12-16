@@ -1,59 +1,55 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
+import { db } from '../src/db/client.js';
+import { users } from '../src/db/schema.js';
 import { app, createActiveUser, createAdmin, lastLinkToken, outbox } from './helpers.js';
 
-describe('auth & invitations', () => {
+describe('auth & account creation', () => {
   it('rejects invalid credentials', async () => {
     const res = await request(app).post('/api/auth/login').send({ email: 'nobody@test.dev', password: 'x' });
     expect(res.status).toBe(401);
     expect(res.body.error.code).toBe('INVALID_CREDENTIALS');
   });
 
-  it('lets an admin invite a user who then completes the registration', async () => {
+  it('staff creates an active account with an initial password and a welcome email without it', async () => {
     const admin = await createAdmin();
-    const res = await request(app)
-      .post('/api/admin/users')
-      .set('Authorization', `Bearer ${admin.token}`)
-      .send({ email: 'Maria@Test.dev', firstName: 'María', locale: 'en' });
+    const create = (body: object) => request(app).post('/api/admin/users').set('Authorization', `Bearer ${admin.token}`).send(body);
+    // The initial password is required and must be strong
+    expect((await create({ email: 'maria@test.dev', firstName: 'María' })).status).toBe(400);
+    expect((await create({ email: 'maria@test.dev', firstName: 'María', password: 'short' })).status).toBe(400);
+
+    const res = await create({ email: 'Maria@Test.dev', firstName: 'María', locale: 'en', password: 'Secret123' });
     expect(res.status).toBe(201);
-    expect(res.body.user).toMatchObject({ email: 'maria@test.dev', status: 'PENDING', role: 'USER', adminId: admin.user.id });
+    expect(res.body).toMatchObject({ emailSent: true, user: { email: 'maria@test.dev', status: 'ACTIVE', role: 'USER', adminId: admin.user.id } });
 
     const mail = outbox.at(-1)!;
     expect(mail.to).toBe('maria@test.dev');
-    expect(mail.subject).toBe('You have been invited to Lifecycle');
+    expect(mail.subject).toBe('Your Lifecycle account is ready');
+    expect(mail.text).toContain('/login');
+    expect(mail.text).not.toContain('Secret123');
 
-    // Pending users cannot log in yet
-    const early = await request(app).post('/api/auth/login').send({ email: 'maria@test.dev', password: 'Secret123' });
-    expect(early.status).toBe(401);
-
-    const token = lastLinkToken('invite');
-    const info = await request(app).get(`/api/auth/invitations/${token}`);
-    expect(info.body).toMatchObject({ email: 'maria@test.dev', firstName: 'María' });
-
-    const weak = await request(app).post(`/api/auth/invitations/${token}/accept`).send({ password: 'short' });
-    expect(weak.status).toBe(400);
-
-    const accept = await request(app)
-      .post(`/api/auth/invitations/${token}/accept`)
-      .send({ password: 'Secret123', lastName: 'López' });
-    expect(accept.status).toBe(200);
-    expect(accept.body.user).toMatchObject({ status: 'ACTIVE', lastName: 'López' });
-    expect(accept.headers['set-cookie']?.[0]).toMatch(/lc_rt=.*HttpOnly/);
-
-    const reused = await request(app).post(`/api/auth/invitations/${token}/accept`).send({ password: 'Secret123' });
-    expect(reused.status).toBe(410);
-
+    // Signs in at once: no invitation links any more
     const login = await request(app).post('/api/auth/login').send({ email: 'maria@test.dev', password: 'Secret123' });
     expect(login.status).toBe(200);
-    expect(login.body.accessToken).toBeTypeOf('string');
+    expect(login.body.user).toMatchObject({ status: 'ACTIVE' });
+    await request(app).get('/api/auth/invitations/whatever').expect(404);
   });
 
   it('rejects duplicated emails', async () => {
     const admin = await createAdmin();
     const send = () =>
-      request(app).post('/api/admin/users').set('Authorization', `Bearer ${admin.token}`).send({ email: 'dup@test.dev', firstName: 'D' });
+      request(app).post('/api/admin/users').set('Authorization', `Bearer ${admin.token}`).send({ email: 'dup@test.dev', firstName: 'D', password: 'Secret123' });
     expect((await send()).status).toBe(201);
     expect((await send()).status).toBe(409);
+  });
+
+  it('old pending accounts (never completed invitation) are activated by resetting the password', async () => {
+    await db.insert(users).values({ email: 'old@test.dev', firstName: 'Old', status: 'PENDING' });
+    await request(app).post('/api/auth/forgot-password').send({ email: 'old@test.dev' }).expect(202);
+    const token = lastLinkToken('reset-password');
+    await request(app).post('/api/auth/reset-password').send({ token, password: 'NewPass123' }).expect(200);
+    const login = await request(app).post('/api/auth/login').send({ email: 'old@test.dev', password: 'NewPass123' }).expect(200);
+    expect(login.body.user.status).toBe('ACTIVE');
   });
 
   it('rotates refresh tokens and detects reuse', async () => {

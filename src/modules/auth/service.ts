@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
 import { consents, messages, observations, users, type Locale, type User } from '../../db/schema.js';
 import { passwordResetEmail } from '../../emails/templates.js';
-import { badRequest, conflict, forbidden, gone, notFound, unauthorized } from '../../lib/errors.js';
+import { badRequest, conflict, forbidden, notFound, unauthorized } from '../../lib/errors.js';
 import { getMailer } from '../../lib/mailer.js';
 import { hashPassword, signAccessToken, verifyPassword } from '../../lib/security.js';
 import { findToken, isTokenUsable, issueToken, markTokenUsed, revokeTokens } from '../tokens.js';
@@ -62,46 +62,12 @@ export async function logout(refreshToken: string | undefined) {
   if (row && !row.usedAt) await markTokenUsed(row.id);
 }
 
-export async function getInvitation(token: string) {
-  const row = await findToken(token, 'INVITATION');
-  if (!row) throw notFound('INVITATION_NOT_FOUND');
-  if (!isTokenUsable(row)) throw gone('INVITATION_EXPIRED');
-  const user = await findUserById(row.userId);
-  if (!user || user.status !== 'PENDING') throw gone('INVITATION_EXPIRED');
-  return { row, user };
-}
-
-export async function acceptInvitation(
-  token: string,
-  data: { password: string; firstName?: string; lastName?: string; locale?: Locale },
-) {
-  const { row, user } = await getInvitation(token);
-  const [updated] = await db
-    .update(users)
-    .set({
-      passwordHash: await hashPassword(data.password),
-      firstName: data.firstName ?? user.firstName,
-      lastName: data.lastName ?? user.lastName,
-      locale: data.locale ?? user.locale,
-      status: 'ACTIVE',
-      lastLoginAt: new Date(),
-    })
-    .where(eq(users.id, user.id))
-    .returning();
-  await markTokenUsed(row.id);
-  await revokeTokens(user.id, 'INVITATION');
-  return createSession(updated!);
-}
-
 /**
  * Open sign-up: anyone can create a USER account and start charting.
- * The account starts without an instructor (a superadmin assigns one).
+ * The account starts without an instructor (an instructor adds it to their tutoring, or the administrator assigns one).
  */
 export async function register(data: { email: string; password: string; firstName: string; lastName?: string; locale: Locale }) {
-  const existing = await findUserByEmail(data.email);
-  // An invited person must use the link of their invitation (it carries their instructor)
-  if (existing?.status === 'PENDING') throw conflict('EMAIL_INVITED');
-  if (existing) throw conflict('EMAIL_IN_USE');
+  if (await findUserByEmail(data.email)) throw conflict('EMAIL_IN_USE');
   const [user] = await db
     .insert(users)
     .values({
@@ -121,7 +87,8 @@ export async function register(data: { email: string; password: string; firstNam
 export async function requestPasswordReset(email: string) {
   const user = await findUserByEmail(email);
   // Always respond OK to avoid revealing which emails exist.
-  if (!user || user.status !== 'ACTIVE') return;
+  // PENDING: old accounts created by invitation that never chose a password; the reset activates them.
+  if (!user || user.status === 'DISABLED') return;
   await revokeTokens(user.id, 'PASSWORD_RESET');
   const { token } = await issueToken(user.id, 'PASSWORD_RESET', env.PASSWORD_RESET_TTL_MINUTES * 60_000);
   const mail = passwordResetEmail({
@@ -141,7 +108,11 @@ export async function requestPasswordReset(email: string) {
 export async function resetPassword(token: string, password: string) {
   const row = await findToken(token, 'PASSWORD_RESET');
   if (!row || !isTokenUsable(row)) throw badRequest('RESET_TOKEN_INVALID');
-  await db.update(users).set({ passwordHash: await hashPassword(password) }).where(eq(users.id, row.userId));
+  const user = await findUserById(row.userId);
+  await db
+    .update(users)
+    .set({ passwordHash: await hashPassword(password), ...(user?.status === 'PENDING' ? { status: 'ACTIVE' as const } : {}) })
+    .where(eq(users.id, row.userId));
   await markTokenUsed(row.id);
   // Close every open session after a password change.
   await revokeTokens(row.userId, 'REFRESH');

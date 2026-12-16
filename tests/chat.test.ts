@@ -64,10 +64,8 @@ describe('chat between a user and their instructor', () => {
 
   it('without an instructor the chat is not available', async () => {
     const sa = await createSuperadmin();
-    const created = await request(app).post('/api/admin/users').set(as(sa.token)).send({ email: `solo${Math.random()}@test.dev`, firstName: 'Solo' });
-    // Accept the invitation to get a session
-    const { lastLinkToken } = await import('./helpers.js');
-    const accept = await request(app).post(`/api/auth/invitations/${lastLinkToken('invite')}/accept`).send({ password: 'Secret123' });
+    const created = await request(app).post('/api/admin/users').set(as(sa.token)).send({ email: `solo${Math.random()}@test.dev`, firstName: 'Solo', password: 'Secret123' });
+    const accept = await request(app).post('/api/auth/login').send({ email: created.body.user.email, password: 'Secret123' });
     expect(created.body.user.adminId).toBeNull();
     const conv = await request(app).get('/api/chat').set(as(accept.body.accessToken));
     expect(conv.body.instructor).toBeNull();

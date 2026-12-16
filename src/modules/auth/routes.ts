@@ -78,19 +78,6 @@ authRouter.post('/logout', async (req, res) => {
   res.status(204).end();
 });
 
-authRouter.get('/invitations/:token', async (req, res) => {
-  const { user } = await auth.getInvitation(String(req.params.token));
-  res.json({ email: user.email, firstName: user.firstName, lastName: user.lastName, locale: user.locale });
-});
-
-authRouter.post('/invitations/:token/accept', limiter, async (req, res) => {
-  const body = parse(
-    z.object({ password, firstName: name.optional(), lastName: z.string().trim().max(100).optional(), locale: locale.optional() }),
-    req.body,
-  );
-  sendSession(res, await auth.acceptInvitation(String(req.params.token), body));
-});
-
 authRouter.post('/forgot-password', limiter, async (req, res) => {
   const body = parse(z.object({ email }), req.body);
   await auth.requestPasswordReset(body.email);

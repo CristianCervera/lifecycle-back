@@ -17,7 +17,6 @@ const schema = z.object({
   JWT_REFRESH_SECRET: z.string().min(16),
   ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().positive().default(15),
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(30),
-  INVITATION_TTL_HOURS: z.coerce.number().int().positive().default(72),
   PASSWORD_RESET_TTL_MINUTES: z.coerce.number().int().positive().default(60),
   SMTP_HOST: z.string().optional().transform((v) => (v ? v : undefined)),
   SMTP_PORT: z.coerce.number().int().positive().default(587),

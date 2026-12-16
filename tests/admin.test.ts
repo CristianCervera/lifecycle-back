@@ -59,12 +59,17 @@ describe('admin supervision', () => {
     expect((await request(app).get(`/api/admin/users/${user.id}`).set(asAdmin)).status).toBe(404);
   });
 
-  it('resends invitations to pending users', async () => {
+  it('staff sets a new password for their user (closing their sessions)', async () => {
     const admin = await createAdmin();
     const asAdmin = { Authorization: `Bearer ${admin.token}` };
-    const created = await request(app).post('/api/admin/users').set(asAdmin).send({ email: 'pending@test.dev', firstName: 'P' });
-    const before = outbox.length;
-    await request(app).post(`/api/admin/users/${created.body.user.id}/resend-invitation`).set(asAdmin).expect(200);
-    expect(outbox.length).toBe(before + 1);
+    const user = await createActiveUser(admin.token);
+    const agent = request.agent(app);
+    await agent.post('/api/auth/login').send({ email: user.email, password: 'User12345' }).expect(200);
+    await request(app).patch(`/api/admin/users/${user.id}`).set(asAdmin).send({ password: 'weak' }).expect(400);
+    await request(app).patch(`/api/admin/users/${user.id}`).set(asAdmin).send({ password: 'Nueva1234' }).expect(200);
+    await request(app).post('/api/auth/login').send({ email: user.email, password: 'User12345' }).expect(401);
+    await request(app).post('/api/auth/login').send({ email: user.email, password: 'Nueva1234' }).expect(200);
+    await agent.post('/api/auth/refresh').expect(401);
+    await request(app).post(`/api/admin/users/${user.id}/resend-invitation`).set(asAdmin).expect(404);
   });
 });

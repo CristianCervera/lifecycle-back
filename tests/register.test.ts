@@ -34,10 +34,10 @@ describe('open sign-up', () => {
     expect(sneaky.body.user.role).toBe('USER');
   });
 
-  it('an invited person is sent to their invitation link', async () => {
+  it('an address created by staff cannot be registered again', async () => {
     const instructor = await createAdmin();
-    await request(app).post('/api/admin/users').set(as(instructor.token)).send({ email: 'invitada@test.dev', firstName: 'Eva', locale: 'es' }).expect(201);
-    const res = await request(app).post('/api/auth/register').send({ email: 'invitada@test.dev', password: 'Secreta123', firstName: 'Eva' }).expect(409);
-    expect(res.body.error.code).toBe('EMAIL_INVITED');
+    await request(app).post('/api/admin/users').set(as(instructor.token)).send({ email: 'creada@test.dev', firstName: 'Eva', locale: 'es', password: 'Secret123' }).expect(201);
+    const res = await request(app).post('/api/auth/register').send({ email: 'creada@test.dev', password: 'Secreta123', firstName: 'Eva' }).expect(409);
+    expect(res.body.error.code).toBe('EMAIL_IN_USE');
   });
 });

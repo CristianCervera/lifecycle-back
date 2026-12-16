@@ -5,7 +5,7 @@ import { db } from '../../db/client.js';
 import { observations, users, type Locale, type Role, type User } from '../../db/schema.js';
 import { buildCycles, type ObservationInput } from '../../domain/billings.js';
 import { addDays, todayIso } from '../../domain/dates.js';
-import { invitationEmail } from '../../emails/templates.js';
+import { accountCreatedEmail } from '../../emails/templates.js';
 import { badRequest, conflict, forbidden, notFound } from '../../lib/errors.js';
 import { getMailer } from '../../lib/mailer.js';
 import { findUserByEmail, findUserById } from '../auth/service.js';
@@ -15,7 +15,8 @@ import { acceptedCouple, chartUserIds } from '../couples/service.js';
 import { sendToUser } from '../reminders/service.js';
 import { unreadFromUsers } from '../chat/service.js';
 import { pendingConsents } from '../consent/service.js';
-import { issueToken, revokeTokens } from '../tokens.js';
+import { revokeTokens } from '../tokens.js';
+import { hashPassword } from '../../lib/security.js';
 import { toPublicUser } from '../users.js';
 
 /*
@@ -53,39 +54,23 @@ async function resolveInstructor(adminId: string | null | undefined): Promise<st
   return instructor.id;
 }
 
-export interface InvitationResult {
-  invitationExpiresAt: Date;
-  emailSent: boolean;
-  /** Only returned when the email could not be sent, so it can be shared another way. */
-  invitationUrl?: string;
-}
-
-async function sendInvitation(user: User, inviter: User): Promise<InvitationResult> {
-  await revokeTokens(user.id, 'INVITATION');
-  const { token, expiresAt } = await issueToken(user.id, 'INVITATION', env.INVITATION_TTL_HOURS * 3_600_000);
-  const url = `${env.APP_URL}/invite/${token}`;
-  const mail = invitationEmail({
+/** Welcome email (best effort): never includes the password, only where to sign in. */
+async function sendWelcome(user: User, creator: User) {
+  const mail = accountCreatedEmail({
     locale: user.locale,
     name: user.firstName,
-    adminName: `${inviter.firstName} ${inviter.lastName}`.trim(),
-    url,
-    ttlHours: env.INVITATION_TTL_HOURS,
+    creatorName: `${creator.firstName} ${creator.lastName}`.trim(),
+    email: user.email,
+    url: `${env.APP_URL}/login`,
     instructor: user.role === 'ADMIN',
   });
   try {
     await getMailer().send({ to: user.email, ...mail });
-    return { invitationExpiresAt: expiresAt, emailSent: true };
+    return true;
   } catch (err) {
-    // The account and the invitation already exist: never lose them because of the email provider.
-    console.error(`✉️  Invitation email to ${user.email} failed:`, err);
-    return { invitationExpiresAt: expiresAt, emailSent: false, invitationUrl: url };
+    console.error(`✉️  Welcome email to ${user.email} failed:`, err);
+    return false;
   }
-}
-
-/** Person shown as inviter in the email: the assigned instructor, or whoever created the account. */
-async function inviterFor(user: User, actor: User) {
-  if (user.adminId && user.adminId !== actor.id) return (await findUserById(user.adminId)) ?? actor;
-  return actor;
 }
 
 export interface CreateUserInput {
@@ -95,6 +80,8 @@ export interface CreateUserInput {
   locale: Locale;
   role?: Exclude<Role, 'SUPERADMIN'>;
   adminId?: string | null;
+  /** Initial password, given to the person by whoever creates the account. */
+  password: string;
 }
 
 export async function createUser(actorId: string, data: CreateUserInput) {
@@ -114,15 +101,18 @@ export async function createUser(actorId: string, data: CreateUserInput) {
 
   const [user] = await db
     .insert(users)
-    .values({ email: data.email, firstName: data.firstName, lastName: data.lastName ?? '', locale: data.locale, role, status: 'PENDING', adminId })
+    .values({
+      email: data.email,
+      passwordHash: await hashPassword(data.password),
+      firstName: data.firstName,
+      lastName: data.lastName ?? '',
+      locale: data.locale,
+      role,
+      status: 'ACTIVE',
+      adminId,
+    })
     .returning();
-  return { user: toPublicUser(user!), ...(await sendInvitation(user!, await inviterFor(user!, actor))) };
-}
-
-export async function resendInvitation(actorId: string, userId: string) {
-  const user = await getManagedUser(actorId, userId);
-  if (user.status !== 'PENDING') throw badRequest('USER_ALREADY_ACTIVE');
-  return sendInvitation(user, await inviterFor(user, await getActor(actorId)));
+  return { user: toPublicUser(user!), emailSent: await sendWelcome(user!, actor) };
 }
 
 export interface UpdateUserInput {
@@ -133,19 +123,26 @@ export interface UpdateUserInput {
   status?: 'ACTIVE' | 'DISABLED';
   role?: Exclude<Role, 'SUPERADMIN'>;
   adminId?: string | null;
+  /** New password set by staff (e.g. the person forgot it). */
+  password?: string;
 }
 
 export async function updateUser(actorId: string, userId: string, data: UpdateUserInput) {
   const actor = await getActor(actorId);
   const user = await getManagedUser(actorId, userId);
   if (actor.role !== 'SUPERADMIN' && (data.role !== undefined || data.adminId !== undefined)) throw forbidden('ROLE_NOT_ALLOWED');
-  if (data.status && user.status === 'PENDING') throw badRequest('USER_PENDING');
+  // Old accounts that never completed an invitation have no password: they are activated by giving them one
+  if (data.status && user.status === 'PENDING' && !data.password) throw badRequest('USER_PENDING');
 
   const changes: Partial<User> = {};
   if (data.firstName !== undefined) changes.firstName = data.firstName;
   if (data.lastName !== undefined) changes.lastName = data.lastName;
   if (data.locale !== undefined) changes.locale = data.locale;
   if (data.status !== undefined) changes.status = data.status;
+  if (data.password !== undefined) {
+    changes.passwordHash = await hashPassword(data.password);
+    if (user.status === 'PENDING' && data.status === undefined) changes.status = 'ACTIVE';
+  }
 
   const emailChanged = data.email !== undefined && data.email !== user.email.toLowerCase();
   if (emailChanged) {
@@ -166,10 +163,9 @@ export async function updateUser(actorId: string, userId: string, data: UpdateUs
     return row!;
   });
 
-  if (data.status === 'DISABLED') await revokeTokens(userId, 'REFRESH');
-  // A pending invitation is re-sent to the new address.
-  const invitation = emailChanged && updated.status === 'PENDING' ? await sendInvitation(updated, await inviterFor(updated, actor)) : undefined;
-  return { user: toPublicUser(updated), ...(invitation ? { invitation } : {}) };
+  // A disabled account or a new password closes every open session
+  if (data.status === 'DISABLED' || data.password !== undefined) await revokeTokens(userId, 'REFRESH');
+  return { user: toPublicUser(updated) };
 }
 
 export async function deleteUser(actorId: string, userId: string) {

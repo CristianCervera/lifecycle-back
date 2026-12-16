@@ -15,7 +15,7 @@ npm run dev                   # http://localhost:4000
 Sin `DATABASE_URL` se usa **PostgreSQL embebido (PGlite)** guardado en `./.pgdata`, así que no hace falta instalar nada para desarrollar.
 En producción define `DATABASE_URL=postgres://…`; las migraciones se aplican al arrancar.
 
-Sin `SMTP_HOST` los correos **no se envían**: se imprimen en la consola (incluido el enlace de invitación).
+Sin `SMTP_HOST` los correos **no se envían**: se imprimen en la consola (por ejemplo, el enlace para restablecer la contraseña).
 
 | Script | Qué hace |
 | --- | --- |
@@ -53,7 +53,7 @@ El sitio estático reenvía `/api/*` a la API, así que la app y la API comparte
 
 ### 3. Comprobar
 - `https://lifecycle-billings-api.onrender.com/api/health` → `{"status":"ok"}`
-- Abre `https://lifecycle-billings.onrender.com`, entra con el admin e invita a un usuario.
+- Abre `https://lifecycle-billings.onrender.com`, entra con el admin y crea un usuario (o regístrate desde `/register`).
 - Si un nombre de servicio estaba ocupado, Render le añade un sufijo a la URL: actualiza en `render.yaml` el *rewrite* de `/api/*`, `APP_URL` y `CORS_ORIGINS` con las URLs reales y vuelve a sincronizar el Blueprint.
 
 ### Recordatorios diarios (notificaciones push)
@@ -75,21 +75,25 @@ Cada usuario los activa en **Ajustes → Recordatorio diario** y elige la hora (
 
 | Rol | Qué puede hacer |
 | --- | --- |
-| **SUPERADMIN** | CRUD completo de todos los instructores y usuarios: crear (invitar), ver, editar (nombre, email, idioma, estado, **rol** e **instructor** asignado) y eliminar. Es la cuenta de `SEED_ADMIN_EMAIL`. |
-| **Instructor** (rol interno `ADMIN`) | CRUD completo **solo de sus usuarios**: invitarlos, ver su gráfica, comentarla, editarlos, desactivarlos y eliminarlos. |
+| **SUPERADMIN** | CRUD completo de todos los instructores y usuarios: crear (con contraseña inicial), ver, editar (nombre, email, idioma, estado, contraseña, **rol** e **instructor** asignado) y eliminar. Es la cuenta de `SEED_ADMIN_EMAIL`. |
+| **Instructor** (rol interno `ADMIN`) | CRUD completo **solo de sus usuarios**: crearlos, añadir a su tutoría cuentas ya registradas, ver su gráfica, comentarla, editarlos, desactivarlos y eliminarlos. |
 | **USER** | Registra sus observaciones, ve su gráfica, descarga sus datos y puede eliminar su cuenta. |
 
 - Al eliminar o degradar a un instructor, sus usuarios quedan sin instructor para que el superadmin los reasigne.
-- Si cambias el email de un usuario pendiente, se le envía una nueva invitación.
 - Si `SEED_ADMIN_EMAIL` apunta a un instructor existente, al arrancar se promociona a superadmin (conserva su contraseña).
 
-No hay registro público. Un superadmin o instructor crea la cuenta (`PENDING`) → se envía un correo con un enlace de un solo uso (`/invite/:token`, caduca en `INVITATION_TTL_HOURS`) → el usuario elige contraseña y la cuenta pasa a `ACTIVE`.
+Las cuentas se crean de dos formas, y las dos quedan `ACTIVE` al momento:
+
+1. **Registro abierto** (`/register`): cualquiera crea su cuenta de usuario, que empieza sin instructor.
+2. **Alta por el administrador o un instructor**: rellena los datos y una **contraseña inicial** que facilita a la persona. Se envía un correo de bienvenida (sin la contraseña) con el enlace de acceso; la persona puede cambiarla en Ajustes o usar «¿Olvidaste tu contraseña?».
+
+Las cuentas antiguas creadas por invitación que nunca se completaron (`PENDING`) se activan al recuperar la contraseña o cuando el personal les asigna una.
 
 ## Autenticación
 
 - Access token JWT de corta duración (`Authorization: Bearer`).
 - Refresh token opaco en cookie `httpOnly` (`lc_rt`, path `/api/auth`), **rotado** en cada uso, guardado hasheado (SHA-256); si se reutiliza uno ya rotado se revocan todas las sesiones.
-- Contraseñas con bcrypt; rate limit en login, invitaciones y recuperación.
+- Contraseñas con bcrypt; rate limit en login, registro y recuperación.
 - Recuperación de contraseña por correo.
 
 ## Lógica Billings (`src/domain/billings.ts`)
@@ -106,7 +110,7 @@ No hay registro público. Un superadmin o instructor crea la cuenta (`PENDING`) 
 | Método | Ruta | Rol |
 | --- | --- | --- |
 | POST | `/api/auth/login` · `/refresh` · `/logout` | — |
-| GET / POST | `/api/auth/invitations/:token` · `/:token/accept` | — |
+| POST | `/api/auth/register` | — |
 | POST | `/api/auth/forgot-password` · `/reset-password` | — |
 | GET / PATCH | `/api/auth/me` · POST `/api/auth/me/password` | autenticado |
 | GET | `/api/observations?from&to` | USER |
@@ -115,9 +119,8 @@ No hay registro público. Un superadmin o instructor crea la cuenta (`PENDING`) 
 | GET · POST | `/api/feedback` · `/api/feedback/:id/read` | USER |
 | GET | `/api/admin/stats` · `/api/admin/users?role&adminId` | ADMIN, SUPERADMIN |
 | GET | `/api/admin/instructors` | SUPERADMIN |
-| POST | `/api/admin/users` (invitar) | ADMIN, SUPERADMIN |
+| POST | `/api/admin/users` (alta con contraseña inicial) | ADMIN, SUPERADMIN |
 | GET / PATCH / DELETE | `/api/admin/users/:id` | ADMIN, SUPERADMIN |
-| POST | `/api/admin/users/:id/resend-invitation` | ADMIN, SUPERADMIN |
 | GET | `/api/admin/users/:id/observations` · `/cycles` | ADMIN, SUPERADMIN |
 | GET / POST | `/api/admin/users/:id/feedback` · DELETE `/api/admin/feedback/:id` | ADMIN, SUPERADMIN |
 | GET | `/api/push/public-key` | autenticado |
