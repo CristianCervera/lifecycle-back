@@ -38,7 +38,25 @@ const limiter = rateLimit({
   },
 });
 
+/** Sign-ups per IP, on top of the per-email limiter. */
+const signupLimiter = rateLimit({
+  windowMs: 60 * 60_000,
+  limit: env.NODE_ENV === 'test' ? 1000 : 10,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+});
+
 export const authRouter = Router();
+
+authRouter.post('/register', signupLimiter, limiter, async (req, res) => {
+  const body = parse(
+    z.object({ email, password, firstName: name, lastName: z.string().trim().max(100).optional(), locale: locale.default('es') }),
+    req.body,
+  );
+  const session = await auth.register(body);
+  res.status(201);
+  sendSession(res, session);
+});
 
 authRouter.post('/login', limiter, async (req, res) => {
   const body = parse(z.object({ email, password: z.string().min(1) }), req.body);

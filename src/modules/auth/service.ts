@@ -3,7 +3,7 @@ import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
 import { consents, messages, observations, users, type Locale, type User } from '../../db/schema.js';
 import { passwordResetEmail } from '../../emails/templates.js';
-import { badRequest, forbidden, gone, notFound, unauthorized } from '../../lib/errors.js';
+import { badRequest, conflict, forbidden, gone, notFound, unauthorized } from '../../lib/errors.js';
 import { getMailer } from '../../lib/mailer.js';
 import { hashPassword, signAccessToken, verifyPassword } from '../../lib/security.js';
 import { findToken, isTokenUsable, issueToken, markTokenUsed, revokeTokens } from '../tokens.js';
@@ -91,6 +91,31 @@ export async function acceptInvitation(
   await markTokenUsed(row.id);
   await revokeTokens(user.id, 'INVITATION');
   return createSession(updated!);
+}
+
+/**
+ * Open sign-up: anyone can create a USER account and start charting.
+ * The account starts without an instructor (a superadmin assigns one).
+ */
+export async function register(data: { email: string; password: string; firstName: string; lastName?: string; locale: Locale }) {
+  const existing = await findUserByEmail(data.email);
+  // An invited person must use the link of their invitation (it carries their instructor)
+  if (existing?.status === 'PENDING') throw conflict('EMAIL_INVITED');
+  if (existing) throw conflict('EMAIL_IN_USE');
+  const [user] = await db
+    .insert(users)
+    .values({
+      email: data.email,
+      passwordHash: await hashPassword(data.password),
+      firstName: data.firstName,
+      lastName: data.lastName ?? '',
+      locale: data.locale,
+      role: 'USER',
+      status: 'ACTIVE',
+      lastLoginAt: new Date(),
+    })
+    .returning();
+  return createSession(user!);
 }
 
 export async function requestPasswordReset(email: string) {
