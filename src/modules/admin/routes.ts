@@ -167,6 +167,18 @@ adminRouter.patch('/appointments/:id', async (req, res) => {
   res.json({ appointment: await appointments.updateAppointment(a, body) });
 });
 
+adminRouter.get('/appointments/:id', async (req, res) => {
+  const a = await managedAppointment(authId(req), parse(uuid, req.params.id));
+  res.json({ appointment: await appointments.presentForStaff(a) });
+});
+
+/** Private notes of the session (only staff ever sees them). */
+adminRouter.put('/appointments/:id/notes', async (req, res) => {
+  const a = await managedAppointment(authId(req), parse(uuid, req.params.id));
+  const body = parse(z.object({ body: z.string().max(20_000) }), req.body);
+  res.json({ appointment: await appointments.saveStaffNotes(a, body.body) });
+});
+
 adminRouter.delete('/appointments/:id', async (req, res) => {
   const a = await managedAppointment(authId(req), parse(uuid, req.params.id));
   await appointments.cancelAppointment(a);

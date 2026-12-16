@@ -305,6 +305,9 @@ export const appointments = pgTable(
     location: varchar('location', { length: 200 }),
     /** Video call link (e.g. Google Meet), can be added until the appointment ends. */
     meetingUrl: varchar('meeting_url', { length: 500 }),
+    /** Instructor's private notes of the session (never shown to the user). */
+    staffNotes: text('staff_notes'),
+    staffNotesUpdatedAt: timestamp('staff_notes_updated_at', { withTimezone: true }),
     notes: text('notes'),
     status: appointmentStatusEnum('status').notNull().default('SCHEDULED'),
     /** Reminders already sent (or skipped because their moment had passed when scheduling). */

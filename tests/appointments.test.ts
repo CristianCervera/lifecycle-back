@@ -168,3 +168,37 @@ describe('video call link', () => {
     expect(second.body.appointment.meetingUrl).toBe('https://meet.google.com/xyz');
   });
 });
+
+describe('session notes of the instructor', () => {
+  it('are written during or after the call and never reach the user', async () => {
+    const instructor = await createAdmin();
+    const user = await createActiveUser(instructor.token);
+    const created = await request(app)
+      .post(`/api/admin/users/${user.id}/appointments`)
+      .set(as(instructor.token))
+      .send({ startsAt: new Date(Date.now() + 10 * 60_000).toISOString() })
+      .expect(201);
+    const id = created.body.appointment.id;
+    expect(created.body.appointment.staffNotes).toBeNull();
+
+    const saved = await request(app).put(`/api/admin/appointments/${id}/notes`).set(as(instructor.token)).send({ body: '  Revisamos la cúspide.\nDudas con el flujo.  ' }).expect(200);
+    expect(saved.body.appointment).toMatchObject({ staffNotes: 'Revisamos la cúspide.\nDudas con el flujo.' });
+    expect(saved.body.appointment.staffNotesUpdatedAt).toBeTruthy();
+    const one = await request(app).get(`/api/admin/appointments/${id}`).set(as(instructor.token)).expect(200);
+    expect(one.body.appointment.staffNotes).toMatch(/cúspide/);
+    const ofUser = await request(app).get(`/api/admin/users/${user.id}/appointments`).set(as(instructor.token));
+    expect(ofUser.body.appointments[0].staffNotes).toMatch(/cúspide/);
+
+    // The user never sees them, not even in the calendar files
+    const mine = await request(app).get('/api/appointments').set(as(user.token));
+    expect(mine.body.appointments[0]).not.toHaveProperty('staffNotes');
+    expect(JSON.stringify(mine.body)).not.toMatch(/cúspide/);
+    expect((await request(app).get(`/api/appointments/${id}/ics`).set(as(user.token))).text).not.toMatch(/cúspide/);
+    const feed = await request(app).get('/api/calendar/feed').set(as(instructor.token));
+    expect((await request(app).get(new URL(feed.body.url).pathname)).text).not.toMatch(/cúspide/);
+    await request(app).put(`/api/admin/appointments/${id}/notes`).set(as(user.token)).send({ body: 'x' }).expect(403);
+    const other = await createAdmin();
+    await request(app).get(`/api/admin/appointments/${id}`).set(as(other.token)).expect(404);
+    await request(app).put(`/api/admin/appointments/${id}/notes`).set(as(other.token)).send({ body: 'x' }).expect(404);
+  });
+});

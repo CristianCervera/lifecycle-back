@@ -127,6 +127,13 @@
       "when": 1797436429187,
       "tag": "0017_appointment_meeting_url",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797437137810,
+      "tag": "0018_appointment_staff_notes",
+      "breakpoints": true
     }
   ]
 }

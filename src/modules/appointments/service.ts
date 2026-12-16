@@ -26,7 +26,7 @@ const joinNames = (list: User[], locale: Locale) => {
   return names.length > 1 ? `${names.slice(0, -1).join(', ')} ${locale === 'es' ? 'y' : 'and'} ${names.at(-1)}` : (names[0] ?? '');
 };
 
-async function present(a: Appointment) {
+async function present(a: Appointment, staff = false) {
   const [members, instructor] = await Promise.all([membersOf(a.userId), a.instructorId ? findUserById(a.instructorId) : undefined]);
   return {
     id: a.id,
@@ -38,6 +38,7 @@ async function present(a: Appointment) {
     meetingUrl: a.meetingUrl,
     notes: a.notes,
     status: a.status,
+    ...(staff ? { staffNotes: a.staffNotes, staffNotesUpdatedAt: a.staffNotesUpdatedAt } : {}),
     user: { id: a.userId, members: members.map(person) },
     instructor: instructor ? person(instructor) : null,
   };
@@ -99,7 +100,7 @@ const upcoming = (now: Date): SQL => and(eq(appointments.status, 'SCHEDULED'), g
 export async function listForUser(userId: string, now = new Date()) {
   const owner = await chartUserId(userId);
   const rows = await db.select().from(appointments).where(and(eq(appointments.userId, owner), upcoming(now))).orderBy(asc(appointments.startsAt)).limit(20);
-  return Promise.all(rows.filter((a) => endOf(a) > now).map(present));
+  return Promise.all(rows.filter((a) => endOf(a) > now).map((a) => present(a)));
 }
 
 /** Appointments in a time range for the instructor's agenda (a superadmin sees all). */
@@ -116,18 +117,18 @@ export async function listForStaff(staff: User, range: { from: Date; to: Date })
       ),
     )
     .orderBy(asc(appointments.startsAt));
-  return Promise.all(rows.map(present));
+  return Promise.all(rows.map((a) => present(a, true)));
 }
 
-/** Scheduled appointments of one supervised user (upcoming and recent). */
+/** Scheduled appointments of one supervised user (upcoming and of the last two years, for the chart). */
 export async function listOfUser(userId: string, now = new Date()) {
   const owner = await chartUserId(userId);
   const rows = await db
     .select()
     .from(appointments)
-    .where(and(eq(appointments.userId, owner), eq(appointments.status, 'SCHEDULED'), gt(appointments.startsAt, new Date(now.getTime() - 90 * 24 * 60 * MINUTE))))
+    .where(and(eq(appointments.userId, owner), eq(appointments.status, 'SCHEDULED'), gt(appointments.startsAt, new Date(now.getTime() - 730 * 24 * 60 * MINUTE))))
     .orderBy(asc(appointments.startsAt));
-  return Promise.all(rows.map(present));
+  return Promise.all(rows.map((a) => present(a, true)));
 }
 
 export async function findAppointment(id: string) {
@@ -202,7 +203,7 @@ export async function createAppointment(actor: User, user: User, data: Appointme
     })
     .returning();
   await notifyUsers(row!, 'created');
-  return present(row!);
+  return present(row!, true);
 }
 
 export async function updateAppointment(a: Appointment, data: Partial<AppointmentInput>, now = new Date()) {
@@ -230,7 +231,21 @@ export async function updateAppointment(a: Appointment, data: Partial<Appointmen
     .returning();
   if (moved) await notifyUsers(row!, 'moved');
   else if (row!.meetingUrl && row!.meetingUrl !== a.meetingUrl) await notifyUsers(row!, 'link');
-  return present(row!);
+  return present(row!, true);
+}
+
+/** One appointment for the instructor's session page (with private notes). */
+export const presentForStaff = (a: Appointment) => present(a, true);
+
+/** The instructor writes the session notes: during the call or afterwards, at any time. */
+export async function saveStaffNotes(a: Appointment, body: string) {
+  const text = body.trim();
+  const [row] = await db
+    .update(appointments)
+    .set({ staffNotes: text || null, staffNotesUpdatedAt: new Date() })
+    .where(eq(appointments.id, a.id))
+    .returning();
+  return present(row!, true);
 }
 
 export async function cancelAppointment(a: Appointment) {
