@@ -8,7 +8,7 @@ import { MUCUS_TYPES, SYMBOLS, type MucusType } from '../../domain/billings.js';
 const mucus = z.enum(MUCUS_TYPES as [MucusType, ...MucusType[]]);
 import * as service from './service.js';
 import { chartUserId } from '../couples/service.js';
-import { getBip, setBip } from './charting.js';
+import { getBip } from './charting.js';
 
 export const bipSchema = z.object({
   sensation: z.enum(['DRY', 'MOIST', 'WET', 'SLIPPERY']),
@@ -62,15 +62,10 @@ cyclesRouter.get('/', async (req, res) => {
   res.json(await service.getCycles(await chartUserId(authId(req)), q.today, q.limit));
 });
 
-/** The user's Basic Infertile Pattern (PBI). */
+/** The user's Basic Infertile Pattern (PBI): read-only for the user, set by their instructor. */
 export const chartingRouter = Router();
 chartingRouter.use(requireAuth);
 
 chartingRouter.get('/', async (req, res) => {
   res.json({ bip: await getBip(await chartUserId(authId(req))) });
-});
-
-chartingRouter.put('/', async (req, res) => {
-  const body = parse(z.object({ bip: bipSchema }), req.body);
-  res.json({ bip: await setBip(await chartUserId(authId(req)), body.bip) });
 });

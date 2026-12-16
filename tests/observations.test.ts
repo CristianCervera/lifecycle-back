@@ -47,7 +47,7 @@ describe('observations & cycles', () => {
 });
 
 describe('Basic Infertile Pattern (PBI)', () => {
-  it('is dry by default, can be changed by the user and by their instructor, and changes the chart', async () => {
+  it('is dry by default, is set by the instructor (not by the user) and changes the chart', async () => {
     const admin = await createAdmin();
     const user = await createActiveUser(admin.token);
     const auth = { Authorization: `Bearer ${user.token}` };
@@ -68,8 +68,13 @@ describe('Basic Infertile Pattern (PBI)', () => {
     expect(cycles.body.bip).toEqual({ sensation: 'MOIST', mucus: 'STICKY' });
     expect(cycles.body.cycles[0].days[1]).toMatchObject({ rule: 'BIP_AVAILABLE', stamp: 'YELLOW' });
 
-    await request(app).put('/api/charting').set(auth).send({ bip: { sensation: 'DRY', mucus: 'NONE' } }).expect(200);
-    await request(app).put('/api/charting').set(auth).send({ bip: { sensation: 'SOAKED', mucus: 'NONE' } }).expect(400);
+    // Only the instructor sets it: the user cannot change it
+    await request(app).put('/api/charting').set(auth).send({ bip: { sensation: 'DRY', mucus: 'NONE' } }).expect(404);
+    await request(app)
+      .put(`/api/admin/users/${user.id}/charting`)
+      .set('Authorization', `Bearer ${admin.token}`)
+      .send({ bip: { sensation: 'SOAKED', mucus: 'NONE' } })
+      .expect(400);
   });
 });
 
