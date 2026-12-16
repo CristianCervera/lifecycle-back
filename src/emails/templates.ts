@@ -15,6 +15,9 @@ const copy = {
         `${admin} has invited you to chart your cycle with the Billings Ovulation Method. Click the button below to choose your password and complete your registration.`,
       cta: 'Complete my registration',
       expires: (h: number) => `This link expires in ${h} hours.`,
+      instructorSubject: 'You have been invited to Lifecycle as an instructor',
+      instructorBody: (admin: string) =>
+        `${admin} has added you to Lifecycle as a Billings Ovulation Method instructor. You will be able to follow the charts of the people you accompany, chat with them and schedule appointments. Click the button below to choose your password and complete your registration.`,
     },
     es: {
       subject: 'Te han invitado a Lifecycle',
@@ -23,6 +26,9 @@ const copy = {
         `${admin} te ha invitado a registrar tu ciclo con el Método de la Ovulación Billings. Pulsa el botón para elegir tu contraseña y completar tu registro.`,
       cta: 'Completar mi registro',
       expires: (h: number) => `Este enlace caduca en ${h} horas.`,
+      instructorSubject: 'Te han invitado a Lifecycle como instructor',
+      instructorBody: (admin: string) =>
+        `${admin} te ha dado de alta en Lifecycle como instructor del Método de la Ovulación Billings. Podrás seguir las gráficas de las personas a las que acompañas, hablar con ellas y agendar citas. Pulsa el botón para elegir tu contraseña y completar tu registro.`,
     },
   },
   reset: {
@@ -82,12 +88,12 @@ function layout(title: string, body: string, cta: string, url: string, footer: s
 </body></html>`;
 }
 
-export function invitationEmail(p: { locale: Locale; name: string; adminName: string; url: string; ttlHours: number }): Email {
+export function invitationEmail(p: { locale: Locale; name: string; adminName: string; url: string; ttlHours: number; instructor?: boolean }): Email {
   const c = copy.invitation[p.locale];
   const title = c.title(p.name);
-  const body = c.body(p.adminName);
+  const body = p.instructor ? c.instructorBody(p.adminName) : c.body(p.adminName);
   return {
-    subject: c.subject,
+    subject: p.instructor ? c.instructorSubject : c.subject,
     html: layout(title, body, c.cta, p.url, c.expires(p.ttlHours)),
     text: `${title}\n\n${body}\n\n${c.cta}: ${p.url}\n\n${c.expires(p.ttlHours)}`,
   };

@@ -1,6 +1,6 @@
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
-import { app, createActiveUser, createAdmin, createSuperadmin, lastLinkToken } from './helpers.js';
+import { app, createActiveUser, createAdmin, createSuperadmin, lastLinkToken, outbox } from './helpers.js';
 
 const as = (token: string) => ({ Authorization: `Bearer ${token}` });
 
@@ -11,11 +11,15 @@ async function activate(id: string) {
 }
 
 describe('roles: superadmin / admin (instructor) / user', () => {
-  it('superadmin creates admins and users and assigns instructors', async () => {
+  it('the administrator creates instructors and users and assigns instructors', async () => {
     const sa = await createSuperadmin();
     const created = await request(app).post('/api/admin/users').set(as(sa.token)).send({ email: 'inst@test.dev', firstName: 'Inés', role: 'ADMIN' });
     expect(created.status).toBe(201);
     expect(created.body.user).toMatchObject({ role: 'ADMIN', adminId: null });
+    // The instructor receives an instructor invitation, not the one for users
+    expect(outbox.at(-1)).toMatchObject({ to: 'inst@test.dev', subject: 'Te han invitado a Lifecycle como instructor' });
+    expect(outbox.at(-1)!.text).toContain('como instructor');
+    expect(outbox.at(-1)!.text).not.toContain('registrar tu ciclo');
     const instructorId = await activate(created.body.user.id);
 
     const user = await request(app)

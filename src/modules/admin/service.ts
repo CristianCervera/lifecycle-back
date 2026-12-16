@@ -70,6 +70,7 @@ async function sendInvitation(user: User, inviter: User): Promise<InvitationResu
     adminName: `${inviter.firstName} ${inviter.lastName}`.trim(),
     url,
     ttlHours: env.INVITATION_TTL_HOURS,
+    instructor: user.role === 'ADMIN',
   });
   try {
     await getMailer().send({ to: user.email, ...mail });
