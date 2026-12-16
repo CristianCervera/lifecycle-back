@@ -8,6 +8,7 @@ import * as chat from '../chat/service.js';
 import { messageSchema } from '../chat/routes.js';
 import * as consent from '../consent/service.js';
 import { sendPdf } from '../consent/routes.js';
+import * as notes from '../notes/service.js';
 import * as observations from '../observations/service.js';
 import { bipSchema, cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
 import { getBip, setBip } from '../observations/charting.js';
@@ -116,6 +117,26 @@ adminRouter.put('/users/:id/charting', async (req, res) => {
   const owner = await chartUserId(user.id);
   await consent.assertConsent(owner);
   res.json({ bip: await setBip(owner, body.bip) });
+});
+
+/** Instructor's private notes about the days of the chart (not visible to the user). */
+const noteSchema = z.object({ body: z.string().max(2000) });
+
+adminRouter.get('/users/:id/notes', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  const owner = await chartUserId(user.id);
+  await consent.assertConsent(owner);
+  const q = parse(z.object({ from: isoDate.optional(), to: isoDate.optional() }), req.query);
+  res.json({ notes: await notes.listNotes(owner, q) });
+});
+
+adminRouter.put('/users/:id/notes/:date', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  const owner = await chartUserId(user.id);
+  await consent.assertConsent(owner);
+  const date = parse(isoDate, req.params.date);
+  const body = parse(noteSchema, req.body);
+  res.json({ note: await notes.saveNote(owner, date, body.body, authId(req)) });
 });
 
 /** Consent signed by the user for their instructor (with the history of previous ones). */

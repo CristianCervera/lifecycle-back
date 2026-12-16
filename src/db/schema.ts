@@ -197,6 +197,24 @@ export type Couple = typeof couples.$inferSelect;
  * Chat between a user and their instructor. One conversation per USER (`userId`);
  * `senderId` is the user or the staff member (instructor / superadmin) who wrote it.
  */
+/** Private notes of the instructor about a day of a chart (one per day; not shown to the user). */
+export const dayNotes = pgTable(
+  'day_notes',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Chart owner. */
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    date: date('date', { mode: 'string' }).notNull(),
+    body: text('body').notNull(),
+    authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [uniqueIndex('day_notes_user_date_idx').on(t.userId, t.date)],
+);
+
 export const messages = pgTable(
   'messages',
   {
