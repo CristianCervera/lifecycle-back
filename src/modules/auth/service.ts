@@ -1,7 +1,7 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
-import { feedback, observations, users, type Locale, type User } from '../../db/schema.js';
+import { messages, observations, users, type Locale, type User } from '../../db/schema.js';
 import { passwordResetEmail } from '../../emails/templates.js';
 import { badRequest, forbidden, gone, notFound, unauthorized } from '../../lib/errors.js';
 import { getMailer } from '../../lib/mailer.js';
@@ -144,7 +144,7 @@ export async function deleteOwnAccount(userId: string, password: string) {
   }
   // Administrators supervise other people: their account is removed by a superadmin.
   if (user.role !== 'USER') throw forbidden('ADMIN_CANNOT_SELF_DELETE');
-  await db.delete(users).where(eq(users.id, userId)); // observations, tokens and feedback cascade
+  await db.delete(users).where(eq(users.id, userId)); // observations, tokens and messages cascade
 }
 
 /** Everything stored about the user, as a portable JSON document (GDPR art. 20). */
@@ -153,12 +153,12 @@ export async function exportOwnData(userId: string) {
   if (!user) throw notFound();
   const [obs, fb] = await Promise.all([
     db.select().from(observations).where(eq(observations.userId, userId)).orderBy(asc(observations.date)),
-    db.select().from(feedback).where(eq(feedback.userId, userId)).orderBy(asc(feedback.createdAt)),
+    db.select().from(messages).where(eq(messages.userId, userId)).orderBy(asc(messages.createdAt)),
   ]);
   return {
     exportedAt: new Date().toISOString(),
     profile: toPublicUser(user),
     observations: obs.map(({ userId: _u, id: _i, ...o }) => o),
-    feedback: fb.map(({ userId: _u, authorId: _a, ...f }) => f),
+    messages: fb.map(({ userId: _u, ...m }) => ({ ...m, mine: m.senderId === userId })),
   };
 }

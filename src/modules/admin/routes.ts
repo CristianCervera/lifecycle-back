@@ -4,7 +4,8 @@ import { authId, requireAuth, requireRole } from '../../middleware/auth.js';
 import { parse } from '../../middleware/validate.js';
 import { findUserById } from '../auth/service.js';
 import { chartUserId, partnerOf } from '../couples/service.js';
-import * as feedback from '../feedback/service.js';
+import * as chat from '../chat/service.js';
+import { messageSchema } from '../chat/routes.js';
 import * as observations from '../observations/service.js';
 import { bipSchema, cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
 import { getBip, setBip } from '../observations/charting.js';
@@ -107,18 +108,32 @@ adminRouter.put('/users/:id/charting', async (req, res) => {
   res.json({ bip: await setBip(await chartUserId(user.id), body.bip) });
 });
 
-adminRouter.get('/users/:id/feedback', async (req, res) => {
+/** Chat with a user (their instructor, or a superadmin). */
+adminRouter.get('/users/:id/chat', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  res.json({ feedback: await feedback.listFeedback(await chartUserId(user.id)) });
+  res.json({ messages: await chat.listMessages(user.id, authId(req)) });
 });
 
-adminRouter.post('/users/:id/feedback', async (req, res) => {
+adminRouter.post('/users/:id/chat', async (req, res) => {
   const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
-  const body = parse(z.object({ body: z.string().trim().min(1).max(2000), date: isoDate.nullish() }), req.body);
-  res.status(201).json({ feedback: await feedback.createFeedback(authId(req), await chartUserId(user.id), body.body, body.date) });
+  const body = parse(messageSchema, req.body);
+  const me = await findUserById(authId(req));
+  res.status(201).json({ message: await chat.sendMessage(user.id, me!, body.body, body.date ?? null) });
 });
 
-adminRouter.delete('/feedback/:id', async (req, res) => {
-  await feedback.deleteFeedback(authId(req), parse(uuid, req.params.id));
+adminRouter.post('/users/:id/chat/read', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  await chat.markRead(user.id, authId(req));
   res.status(204).end();
+});
+
+adminRouter.delete('/chat/:messageId', async (req, res) => {
+  await chat.deleteMessage(parse(uuid, req.params.messageId), authId(req));
+  res.status(204).end();
+});
+
+adminRouter.get('/chat/unread', async (req, res) => {
+  const me = await findUserById(authId(req));
+  chat.assertStaff(me);
+  res.json({ total: await chat.unreadForStaff(me) });
 });

@@ -24,7 +24,7 @@ describe('admin supervision', () => {
     expect((await request(app).get(`/api/admin/users/${user.id}/cycles`).set('Authorization', `Bearer ${b.token}`)).status).toBe(404);
   });
 
-  it('supervises charts, sends feedback and manages accounts', async () => {
+  it('supervises charts, chats and manages accounts', async () => {
     const admin = await createAdmin();
     const user = await createActiveUser(admin.token);
     const asAdmin = { Authorization: `Bearer ${admin.token}` };
@@ -43,13 +43,13 @@ describe('admin supervision', () => {
     expect(cycles.body.cycles).toHaveLength(1);
 
     await request(app)
-      .post(`/api/admin/users/${user.id}/feedback`)
+      .post(`/api/admin/users/${user.id}/chat`)
       .set(asAdmin)
       .send({ body: 'Great charting! Remember to note the sensation.', date: today })
       .expect(201);
-    const fb = await request(app).get('/api/feedback').set(asUser);
-    expect(fb.body.feedback[0]).toMatchObject({ body: 'Great charting! Remember to note the sensation.', readAt: null });
-    await request(app).post(`/api/feedback/${fb.body.feedback[0].id}/read`).set(asUser).expect(204);
+    const conv = await request(app).get('/api/chat').set(asUser);
+    expect(conv.body.messages[0]).toMatchObject({ body: 'Great charting! Remember to note the sensation.', readAt: null, mine: false, date: today });
+    await request(app).post('/api/chat/read').set(asUser).expect(204);
 
     await request(app).patch(`/api/admin/users/${user.id}`).set(asAdmin).send({ status: 'DISABLED' }).expect(200);
     const login = await request(app).post('/api/auth/login').send({ email: user.email, password: 'User12345' });

@@ -108,27 +108,9 @@ export const observations = pgTable(
   (t) => [uniqueIndex('observations_user_date_unique').on(t.userId, t.date)],
 );
 
-export const feedback = pgTable(
-  'feedback',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    /** User that receives the feedback. */
-    userId: uuid('user_id')
-      .notNull()
-      .references(() => users.id, { onDelete: 'cascade' }),
-    authorId: uuid('author_id').references(() => users.id, { onDelete: 'set null' }),
-    /** Optional day the comment refers to. */
-    date: date('date', { mode: 'string' }),
-    body: text('body').notNull(),
-    readAt: timestamp('read_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  },
-  (t) => [index('feedback_user_idx').on(t.userId)],
-);
 
 export type User = typeof users.$inferSelect;
 export type Observation = typeof observations.$inferSelect;
-export type Feedback = typeof feedback.$inferSelect;
 export type Role = (typeof roleEnum.enumValues)[number];
 export type Locale = (typeof localeEnum.enumValues)[number];
 export type Bleeding = (typeof bleedingEnum.enumValues)[number];
@@ -211,3 +193,26 @@ export const couples = pgTable(
   (t) => [index('couples_requester_idx').on(t.requesterId), index('couples_partner_idx').on(t.partnerId)],
 );
 export type Couple = typeof couples.$inferSelect;
+
+/**
+ * Chat between a user and their instructor. One conversation per USER (`userId`);
+ * `senderId` is the user or the staff member (instructor / superadmin) who wrote it.
+ */
+export const messages = pgTable(
+  'messages',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    senderId: uuid('sender_id').references(() => users.id, { onDelete: 'set null' }),
+    body: text('body').notNull(),
+    /** Optional day of the chart the message is about. */
+    date: date('date', { mode: 'string' }),
+    /** When the other party read it. */
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('messages_user_created_idx').on(t.userId, t.createdAt)],
+);
+export type Message = typeof messages.$inferSelect;

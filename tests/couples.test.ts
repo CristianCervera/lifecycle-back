@@ -43,9 +43,10 @@ describe('couples sharing one chart', () => {
       expect(body.observations.map((o: { date: string }) => o.date)).toEqual(['2026-06-02', '2026-06-03']);
     }
 
-    // The instructor's comments are about the shared chart: both read them
-    await request(app).post(`/api/admin/users/${luis.id}/feedback`).set(as(admin.token)).send({ body: 'Bien registrado' }).expect(201);
-    expect((await request(app).get('/api/feedback').set(as(ana.token))).body.feedback[0].body).toBe('Bien registrado');
+    // Each member keeps a private conversation with their instructor
+    await request(app).post(`/api/admin/users/${luis.id}/chat`).set(as(admin.token)).send({ body: 'Bien registrado, Luis' }).expect(201);
+    expect((await request(app).get('/api/chat').set(as(luis.token))).body.messages[0].body).toBe('Bien registrado, Luis');
+    expect((await request(app).get('/api/chat').set(as(ana.token))).body.messages).toEqual([]);
 
     // The instructor sees the partner and the shared chart in both user pages
     const detail = await request(app).get(`/api/admin/users/${luis.id}`).set(as(admin.token));
