@@ -4,6 +4,7 @@ import {
   customType,
   date,
   index,
+  integer,
   pgEnum,
   pgTable,
   text,
@@ -60,9 +61,15 @@ export const users = pgTable(
     /** Admin (instructor) that supervises this user. */
     adminId: uuid('admin_id').references((): AnyPgColumn => users.id, { onDelete: 'set null' }),
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
+    /** Secret of the private calendar feed (.ics) to subscribe from the phone's calendar. */
+    calendarToken: varchar('calendar_token', { length: 64 }),
     ...timestamps,
   },
-  (t) => [uniqueIndex('users_email_unique').on(sql`lower(${t.email})`), index('users_admin_idx').on(t.adminId)],
+  (t) => [
+    uniqueIndex('users_email_unique').on(sql`lower(${t.email})`),
+    index('users_admin_idx').on(t.adminId),
+    uniqueIndex('users_calendar_token_unique').on(t.calendarToken),
+  ],
 );
 
 export const tokens = pgTable(
@@ -279,3 +286,33 @@ export const consents = pgTable(
   (t) => [uniqueIndex('consents_code_unique').on(t.code), index('consents_user_idx').on(t.userId)],
 );
 export type Consent = typeof consents.$inferSelect;
+
+export const appointmentStatusEnum = pgEnum('appointment_status', ['SCHEDULED', 'CANCELLED']);
+
+/** Appointment between an instructor and a user (the chart owner: linked accounts share it). */
+export const appointments = pgTable(
+  'appointments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    instructorId: uuid('instructor_id').references(() => users.id, { onDelete: 'set null' }),
+    startsAt: timestamp('starts_at', { withTimezone: true }).notNull(),
+    durationMinutes: integer('duration_minutes').notNull().default(60),
+    /** Time zone it was scheduled in (for the 8:00 reminder and texts). */
+    timeZone: varchar('time_zone', { length: 64 }).notNull().default('Europe/Madrid'),
+    location: varchar('location', { length: 200 }),
+    notes: text('notes'),
+    status: appointmentStatusEnum('status').notNull().default('SCHEDULED'),
+    /** Reminders already sent (or skipped because their moment had passed when scheduling). */
+    reminded24hAt: timestamp('reminded_24h_at', { withTimezone: true }),
+    remindedMorningAt: timestamp('reminded_morning_at', { withTimezone: true }),
+    reminded1hAt: timestamp('reminded_1h_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('appointments_user_idx').on(t.userId, t.startsAt), index('appointments_instructor_idx').on(t.instructorId, t.startsAt)],
+);
+
+export type Appointment = typeof appointments.$inferSelect;

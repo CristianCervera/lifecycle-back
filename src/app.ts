@@ -11,6 +11,7 @@ import { chartingRouter, cyclesRouter, observationsRouter } from './modules/obse
 import { internalRouter, pushRouter, remindersRouter } from './modules/reminders/routes.js';
 import { coupleRouter } from './modules/couples/routes.js';
 import { consentRouter } from './modules/consent/routes.js';
+import { appointmentsRouter, calendarRouter } from './modules/appointments/routes.js';
 
 export function createApp() {
   const app = express();
@@ -32,6 +33,8 @@ export function createApp() {
   app.use('/api/admin', adminRouter);
   app.use('/api/couple', coupleRouter);
   app.use('/api/consent', consentRouter);
+  app.use('/api/appointments', appointmentsRouter);
+  app.use('/api/calendar', calendarRouter);
   app.use('/api/push', pushRouter);
   app.use('/api/reminders', remindersRouter);
   app.use('/api/internal', internalRouter);

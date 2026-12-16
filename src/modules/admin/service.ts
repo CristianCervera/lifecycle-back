@@ -1,4 +1,4 @@
-import { and, asc, count, desc, eq, gte, inArray, ne, sql, type SQL } from 'drizzle-orm';
+import { and, asc, count, desc, eq, gte, inArray, isNull, ne, sql, type SQL } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
@@ -11,7 +11,8 @@ import { getMailer } from '../../lib/mailer.js';
 import { findUserByEmail, findUserById } from '../auth/service.js';
 import { toObservationInput } from '../observations/service.js';
 import { getBips } from '../observations/charting.js';
-import { chartUserIds } from '../couples/service.js';
+import { acceptedCouple, chartUserIds } from '../couples/service.js';
+import { sendToUser } from '../reminders/service.js';
 import { unreadFromUsers } from '../chat/service.js';
 import { pendingConsents } from '../consent/service.js';
 import { issueToken, revokeTokens } from '../tokens.js';
@@ -105,7 +106,10 @@ export async function createUser(actorId: string, data: CreateUserInput) {
   } else {
     adminId = role === 'USER' ? await resolveInstructor(data.adminId) : null;
   }
-  if (await findUserByEmail(data.email)) throw conflict('EMAIL_IN_USE');
+  const existing = await findUserByEmail(data.email);
+  // A registered account without instructor is added with «Add to my tutoring» instead
+  if (existing?.role === 'USER' && existing.status === 'ACTIVE' && !existing.adminId) throw conflict('USER_EXISTS_UNASSIGNED');
+  if (existing) throw conflict('EMAIL_IN_USE');
 
   const [user] = await db
     .insert(users)
@@ -290,4 +294,32 @@ export async function getStats(actorId: string, today = todayIso()) {
     totalRegularUsers: roles.USER,
     chartingThisWeek: charting?.total ?? 0,
   };
+}
+
+/**
+ * An instructor adds a registered account that has no instructor to their tutoring.
+ * Its linked account (if any) shares the chart, so it joins too.
+ */
+export async function claimUser(actorId: string, email: string) {
+  const actor = await getActor(actorId);
+  if (actor.role !== 'ADMIN') throw forbidden('ROLE_NOT_ALLOWED');
+  const user = await findUserByEmail(email);
+  if (user?.adminId === actor.id) throw conflict('ALREADY_YOURS');
+  // Same answer whether the account does not exist or belongs to someone else
+  if (!user || user.role !== 'USER' || user.status !== 'ACTIVE' || user.adminId) throw notFound('USER_NOT_AVAILABLE');
+  const couple = await acceptedCouple(user.id);
+  const ids = couple ? [couple.requesterId, couple.partnerId] : [user.id];
+  await db.update(users).set({ adminId: actor.id }).where(and(inArray(users.id, ids), isNull(users.adminId)));
+  const name = `${actor.firstName} ${actor.lastName}`.trim();
+  for (const id of ids) {
+    const member = await findUserById(id);
+    if (!member) continue;
+    await sendToUser(id, {
+      title: 'Lifecycle',
+      body: member.locale === 'es' ? `${name} te ha añadido a su tutoría. Firma el consentimiento para empezar.` : `${name} added you to their tutoring. Sign the consent to get started.`,
+      tag: 'tutoring',
+      url: '/consent',
+    });
+  }
+  return (await findUserById(user.id))!;
 }

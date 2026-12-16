@@ -3,6 +3,7 @@ import { closeDb, getDb } from './db/client.js';
 import { ensureSuperadmin } from './db/bootstrap.js';
 import { createApp } from './app.js';
 import { runDueReminders } from './modules/reminders/service.js';
+import { runAppointmentReminders } from './modules/appointments/service.js';
 
 await getDb().migrate();
 const superadmin = await ensureSuperadmin();
@@ -12,6 +13,7 @@ if (superadmin) console.log(`👑 Superadmin ready from SEED_ADMIN_EMAIL: ${supe
 // (Render free) an external cron should also call POST /api/internal/reminders/run.
 const reminderTimer = setInterval(() => {
   runDueReminders().catch((err) => console.error('🔔 Reminder run failed:', err));
+  runAppointmentReminders().catch((err) => console.error('📅 Appointment reminders failed:', err));
 }, 60_000);
 
 const server = createApp().listen(env.PORT, () => {

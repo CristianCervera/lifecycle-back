@@ -9,6 +9,7 @@ import { authId, requireAuth } from '../../middleware/auth.js';
 import { parse } from '../../middleware/validate.js';
 import { findUserById } from '../auth/service.js';
 import * as service from './service.js';
+import { runAppointmentReminders } from '../appointments/service.js';
 
 const subscriptionSchema = z.object({
   endpoint: z.string().url().max(2000),
@@ -72,5 +73,5 @@ internalRouter.post('/reminders/run', async (req, res) => {
   const given = Buffer.from(req.get('authorization')?.replace(/^Bearer /, '') ?? '');
   const expected = Buffer.from(env.CRON_SECRET);
   if (given.length !== expected.length || !timingSafeEqual(given, expected)) throw unauthorized();
-  res.json(await service.runDueReminders());
+  res.json({ ...(await service.runDueReminders()), appointments: await runAppointmentReminders() });
 });

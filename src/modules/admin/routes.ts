@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { forbidden } from '../../lib/errors.js';
 import { z } from 'zod';
 import { authId, requireAuth, requireRole } from '../../middleware/auth.js';
 import { parse } from '../../middleware/validate.js';
@@ -9,6 +10,8 @@ import { messageSchema } from '../chat/routes.js';
 import * as consent from '../consent/service.js';
 import { sendPdf } from '../consent/routes.js';
 import * as notes from '../notes/service.js';
+import * as appointments from '../appointments/service.js';
+import { appointmentSchema } from '../appointments/routes.js';
 import * as observations from '../observations/service.js';
 import { bipSchema, cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
 import { getBip, setBip } from '../observations/charting.js';
@@ -117,6 +120,57 @@ adminRouter.put('/users/:id/charting', async (req, res) => {
   const owner = await chartUserId(user.id);
   await consent.assertConsent(owner);
   res.json({ bip: await setBip(owner, body.bip) });
+});
+
+/** An instructor adds an already registered account (and its linked one) to their tutoring. */
+adminRouter.post('/users/claim', async (req, res) => {
+  const body = parse(z.object({ email }), req.body);
+  res.json({ user: toPublicUser(await admin.claimUser(authId(req), body.email)) });
+});
+
+// ---------- Appointments ----------
+
+const rangeQuery = z.object({
+  from: z.string().datetime({ offset: true }).optional(),
+  to: z.string().datetime({ offset: true }).optional(),
+});
+
+adminRouter.get('/appointments', async (req, res) => {
+  const q = parse(rangeQuery, req.query);
+  const from = q.from ? new Date(q.from) : new Date(Date.now() - 12 * 3_600_000);
+  const to = q.to ? new Date(q.to) : new Date(from.getTime() + 366 * 86_400_000);
+  res.json({ appointments: await appointments.listForStaff(await admin.getActor(authId(req)), { from, to }) });
+});
+
+adminRouter.get('/users/:id/appointments', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  res.json({ appointments: await appointments.listOfUser(user.id) });
+});
+
+adminRouter.post('/users/:id/appointments', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  if (user.role !== 'USER' || user.status !== 'ACTIVE') throw forbidden('USER_NOT_AVAILABLE');
+  const body = parse(appointmentSchema, req.body);
+  res.status(201).json({ appointment: await appointments.createAppointment(await admin.getActor(authId(req)), user, body) });
+});
+
+/** The appointment, if the actor supervises its user. */
+async function managedAppointment(actorId: string, id: string) {
+  const a = await appointments.findAppointment(id);
+  await admin.getManagedUser(actorId, a.userId);
+  return a;
+}
+
+adminRouter.patch('/appointments/:id', async (req, res) => {
+  const a = await managedAppointment(authId(req), parse(uuid, req.params.id));
+  const body = parse(appointmentSchema.partial(), req.body);
+  res.json({ appointment: await appointments.updateAppointment(a, body) });
+});
+
+adminRouter.delete('/appointments/:id', async (req, res) => {
+  const a = await managedAppointment(authId(req), parse(uuid, req.params.id));
+  await appointments.cancelAppointment(a);
+  res.status(204).end();
 });
 
 /** Instructor's private notes about the days of the chart (not visible to the user). */
