@@ -46,7 +46,7 @@ El sitio estático reenvía `/api/*` a la API, así que la app y la API comparte
 1. Fusiona el código en `main` en **los dos** repos (Render despliega desde `main`).
 2. En render.com: **New → Blueprint**, conecta GitHub y da acceso a `lifecycle` y `lifecycle-back`. Elige `lifecycle-back`.
 3. Render pedirá los valores marcados como secretos:
-   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (mín. 8 caracteres), `SEED_ADMIN_FIRST_NAME` → el **superadmin**, que se crea solo al arrancar (o se promociona si ya existía como administrador). La contraseña de una cuenta existente nunca se sobrescribe.
+   - `SEED_ADMIN_EMAIL`, `SEED_ADMIN_PASSWORD` (mín. 8 caracteres), `SEED_ADMIN_FIRST_NAME` → el **superadmin**, que se crea solo al arrancar (o se promociona si ya existía como instructor). La contraseña de una cuenta existente nunca se sobrescribe.
    - `SMTP_PASS` → la API key de Resend.
    - `MAIL_FROM` → p. ej. `Lifecycle <no-reply@tudominio.com>` (dominio verificado en Resend).
 4. **Apply**. Los secretos JWT se generan automáticamente y las migraciones se aplican en cada arranque.
@@ -75,15 +75,15 @@ Cada usuario los activa en **Ajustes → Recordatorio diario** y elige la hora (
 
 | Rol | Qué puede hacer |
 | --- | --- |
-| **SUPERADMIN** | CRUD completo de todos los administradores y usuarios: crear (invitar), ver, editar (nombre, email, idioma, estado, **rol** e **instructor** asignado) y eliminar. Es la cuenta de `SEED_ADMIN_EMAIL`. |
-| **ADMIN** (instructor del método) | CRUD completo **solo de sus usuarios**: invitarlos, ver su gráfica, comentarla, editarlos, desactivarlos y eliminarlos. |
+| **SUPERADMIN** | CRUD completo de todos los instructores y usuarios: crear (invitar), ver, editar (nombre, email, idioma, estado, **rol** e **instructor** asignado) y eliminar. Es la cuenta de `SEED_ADMIN_EMAIL`. |
+| **Instructor** (rol interno `ADMIN`) | CRUD completo **solo de sus usuarios**: invitarlos, ver su gráfica, comentarla, editarlos, desactivarlos y eliminarlos. |
 | **USER** | Registra sus observaciones, ve su gráfica, descarga sus datos y puede eliminar su cuenta. |
 
-- Al eliminar o degradar a un administrador, sus usuarios quedan sin instructor para que el superadmin los reasigne.
+- Al eliminar o degradar a un instructor, sus usuarios quedan sin instructor para que el superadmin los reasigne.
 - Si cambias el email de un usuario pendiente, se le envía una nueva invitación.
-- Si `SEED_ADMIN_EMAIL` apunta a un administrador existente, al arrancar se promociona a superadmin (conserva su contraseña).
+- Si `SEED_ADMIN_EMAIL` apunta a un instructor existente, al arrancar se promociona a superadmin (conserva su contraseña).
 
-No hay registro público. Un superadmin o administrador crea la cuenta (`PENDING`) → se envía un correo con un enlace de un solo uso (`/invite/:token`, caduca en `INVITATION_TTL_HOURS`) → el usuario elige contraseña y la cuenta pasa a `ACTIVE`.
+No hay registro público. Un superadmin o instructor crea la cuenta (`PENDING`) → se envía un correo con un enlace de un solo uso (`/invite/:token`, caduca en `INVITATION_TTL_HOURS`) → el usuario elige contraseña y la cuenta pasa a `ACTIVE`.
 
 ## Autenticación
 
