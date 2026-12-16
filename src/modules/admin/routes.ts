@@ -15,6 +15,7 @@ import { appointmentSchema } from '../appointments/routes.js';
 import * as observations from '../observations/service.js';
 import { bipSchema, cyclesQuerySchema, rangeSchema } from '../observations/routes.js';
 import { getBip, setBip } from '../observations/charting.js';
+import { chartPdf, exportQuerySchema } from '../observations/export.js';
 import { email, isoDate, locale, name, uuid } from '../schemas.js';
 import { toPublicUser } from '../users.js';
 import * as admin from './service.js';
@@ -104,6 +105,16 @@ adminRouter.get('/users/:id/cycles', async (req, res) => {
   const owner = await chartUserId(user.id);
   await consent.assertConsent(owner);
   res.json(await observations.getCycles(owner, q.today, q.limit));
+});
+
+adminRouter.get('/users/:id/cycles/pdf', async (req, res) => {
+  const user = await admin.getManagedUser(authId(req), parse(uuid, req.params.id));
+  const q = parse(exportQuerySchema, req.query);
+  const owner = await chartUserId(user.id);
+  await consent.assertConsent(owner);
+  const me = await findUserById(authId(req));
+  const out = await chartPdf(owner, q, me?.locale ?? 'es');
+  sendPdf(res, out.pdf, out.filename, false);
 });
 
 adminRouter.get('/users/:id/charting', async (req, res) => {

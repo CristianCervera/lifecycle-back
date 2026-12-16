@@ -9,6 +9,9 @@ const mucus = z.enum(MUCUS_TYPES as [MucusType, ...MucusType[]]);
 import * as service from './service.js';
 import { chartUserId } from '../couples/service.js';
 import { getBip } from './charting.js';
+import { chartPdf, exportQuerySchema } from './export.js';
+import { sendPdf } from '../consent/routes.js';
+import { findUserById } from '../auth/service.js';
 
 export const bipSchema = z.object({
   sensation: z.enum(['DRY', 'MOIST', 'WET', 'SLIPPERY']),
@@ -65,6 +68,14 @@ cyclesRouter.get('/', async (req, res) => {
 /** The user's Basic Infertile Pattern (PBI): read-only for the user, set by their instructor. */
 export const chartingRouter = Router();
 chartingRouter.use(requireAuth);
+
+/** Chart as PDF, one page per month (?from=YYYY-MM&to=YYYY-MM). */
+cyclesRouter.get('/pdf', async (req, res) => {
+  const q = parse(exportQuerySchema, req.query);
+  const me = await findUserById(authId(req));
+  const out = await chartPdf(await chartUserId(authId(req)), q, me?.locale ?? 'es');
+  sendPdf(res, out.pdf, out.filename, false);
+});
 
 chartingRouter.get('/', async (req, res) => {
   res.json({ bip: await getBip(await chartUserId(authId(req))) });
