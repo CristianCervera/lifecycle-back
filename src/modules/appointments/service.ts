@@ -35,6 +35,7 @@ async function present(a: Appointment) {
     durationMinutes: a.durationMinutes,
     timeZone: a.timeZone,
     location: a.location,
+    meetingUrl: a.meetingUrl,
     notes: a.notes,
     status: a.status,
     user: { id: a.userId, members: members.map(person) },
@@ -56,6 +57,8 @@ const copy = {
     created: (who: string, when: string) => `${who} ha agendado una cita contigo: ${when}.`,
     moved: (who: string, when: string) => `${who} ha cambiado vuestra cita: ${when}.`,
     cancelled: (who: string, when: string) => `${who} ha cancelado la cita del ${when}.`,
+    link: (who: string, when: string) => `${who} ha añadido el enlace de la videollamada a vuestra cita del ${when}.`,
+    join: 'Videollamada',
     '24h': (who: string, time: string) => `Mañana tienes cita con ${who} a las ${time}.`,
     morning: (who: string, time: string) => `Hoy tienes cita con ${who} a las ${time}.`,
     '1h': (who: string, time: string) => `Tu cita con ${who} empieza en una hora (${time}).`,
@@ -67,6 +70,8 @@ const copy = {
     created: (who: string, when: string) => `${who} booked an appointment with you: ${when}.`,
     moved: (who: string, when: string) => `${who} changed your appointment: ${when}.`,
     cancelled: (who: string, when: string) => `${who} cancelled the appointment on ${when}.`,
+    link: (who: string, when: string) => `${who} added the video call link to your appointment on ${when}.`,
+    join: 'Video call',
     '24h': (who: string, time: string) => `Tomorrow you have an appointment with ${who} at ${time}.`,
     morning: (who: string, time: string) => `Today you have an appointment with ${who} at ${time}.`,
     '1h': (who: string, time: string) => `Your appointment with ${who} starts in one hour (${time}).`,
@@ -77,7 +82,7 @@ const copy = {
 } as const;
 
 /** Notifies the user (and their linked account) about a change made by the instructor. */
-async function notifyUsers(a: Appointment, kind: 'created' | 'moved' | 'cancelled') {
+async function notifyUsers(a: Appointment, kind: 'created' | 'moved' | 'cancelled' | 'link') {
   const instructor = a.instructorId ? await findUserById(a.instructorId) : undefined;
   for (const member of await membersOf(a.userId)) {
     const t = copy[member.locale];
@@ -138,6 +143,7 @@ export interface AppointmentInput {
   durationMinutes: number;
   timeZone: string;
   location?: string | null;
+  meetingUrl?: string | null;
   notes?: string | null;
 }
 
@@ -190,6 +196,7 @@ export async function createAppointment(actor: User, user: User, data: Appointme
       durationMinutes: data.durationMinutes,
       timeZone: data.timeZone,
       location: data.location?.trim() || null,
+      meetingUrl: data.meetingUrl?.trim() || null,
       notes: data.notes?.trim() || null,
       ...initialReminders(data.startsAt, data.timeZone, now),
     })
@@ -200,6 +207,7 @@ export async function createAppointment(actor: User, user: User, data: Appointme
 
 export async function updateAppointment(a: Appointment, data: Partial<AppointmentInput>, now = new Date()) {
   if (a.status !== 'SCHEDULED') throw badRequest('APPOINTMENT_CANCELLED');
+  if (endOf(a) <= now) throw badRequest('APPOINTMENT_ENDED');
   const startsAt = data.startsAt ?? a.startsAt;
   const durationMinutes = data.durationMinutes ?? a.durationMinutes;
   const timeZone = data.timeZone ?? a.timeZone;
@@ -214,12 +222,14 @@ export async function updateAppointment(a: Appointment, data: Partial<Appointmen
       timeZone,
       ...(data.location !== undefined ? { location: data.location?.trim() || null } : {}),
       ...(data.notes !== undefined ? { notes: data.notes?.trim() || null } : {}),
+      ...(data.meetingUrl !== undefined ? { meetingUrl: data.meetingUrl?.trim() || null } : {}),
       ...(moved ? initialReminders(startsAt, timeZone, now) : {}),
       updatedAt: now,
     })
     .where(eq(appointments.id, a.id))
     .returning();
   if (moved) await notifyUsers(row!, 'moved');
+  else if (row!.meetingUrl && row!.meetingUrl !== a.meetingUrl) await notifyUsers(row!, 'link');
   return present(row!);
 }
 
@@ -296,8 +306,9 @@ async function toEvent(a: Appointment, viewer: User): Promise<IcsEvent> {
     start: a.startsAt,
     end: endOf(a),
     summary: t.summary(who),
-    description: [a.notes, staffView ? `${env.APP_URL}/admin/users/${a.userId}` : env.APP_URL].filter(Boolean).join('\n\n'),
-    location: a.location,
+    description: [a.meetingUrl && `${t.join}: ${a.meetingUrl}`, a.notes, staffView ? `${env.APP_URL}/admin/users/${a.userId}` : env.APP_URL].filter(Boolean).join('\n\n'),
+    location: a.location ?? a.meetingUrl,
+    url: a.meetingUrl,
     cancelled: a.status === 'CANCELLED',
     sequence: Math.floor((a.updatedAt.getTime() - a.createdAt.getTime()) / 1000),
     updated: a.updatedAt,

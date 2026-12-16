@@ -13,6 +13,12 @@ export const appointmentSchema = z.object({
   durationMinutes: z.number().int().min(15).max(240).default(60),
   timeZone: z.string().max(64).refine(isValidTimeZone, 'Invalid time zone').default('Europe/Madrid'),
   location: z.string().trim().max(200).nullish(),
+  meetingUrl: z
+    .string()
+    .trim()
+    .max(500)
+    .refine((v) => v === '' || /^https:\/\/[^\s]+$/i.test(v), 'Must be an https link')
+    .nullish(),
   notes: z.string().trim().max(1000).nullish(),
 });
 

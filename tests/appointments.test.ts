@@ -132,3 +132,39 @@ describe('appointments between instructor and user', () => {
     expect(bodies.some((b) => /^Mañana/.test(b))).toBe(false);
   });
 });
+
+describe('video call link', () => {
+  it('can be set when scheduling or added later until the appointment ends', async () => {
+    setPushSender({ send: async (target, payload) => (pushes.push({ target, payload }), 'ok') });
+    const instructor = await createAdmin();
+    const user = await createActiveUser(instructor.token);
+    await subscribe(user.token, `meet-${user.id}`);
+    const startsAt = new Date(Date.now() + 5 * 24 * H);
+    const created = await request(app)
+      .post(`/api/admin/users/${user.id}/appointments`)
+      .set(as(instructor.token))
+      .send({ startsAt: startsAt.toISOString() })
+      .expect(201);
+    expect(created.body.appointment.meetingUrl).toBeNull();
+    const id = created.body.appointment.id;
+
+    await request(app).patch(`/api/admin/appointments/${id}`).set(as(instructor.token)).send({ meetingUrl: 'javascript:alert(1)' }).expect(400);
+    await request(app).patch(`/api/admin/appointments/${id}`).set(as(instructor.token)).send({ meetingUrl: 'http://meet.google.com/abc' }).expect(400);
+    pushes.length = 0;
+    const withLink = await request(app).patch(`/api/admin/appointments/${id}`).set(as(instructor.token)).send({ meetingUrl: 'https://meet.google.com/abc-defg-hij' }).expect(200);
+    expect(withLink.body.appointment.meetingUrl).toBe('https://meet.google.com/abc-defg-hij');
+    expect(pushes.find((p) => p.target.endpoint.includes(user.id))?.payload.body).toMatch(/enlace de la videollamada/);
+    expect((await request(app).get('/api/appointments').set(as(user.token))).body.appointments[0].meetingUrl).toBe('https://meet.google.com/abc-defg-hij');
+    const ics = await request(app).get(`/api/appointments/${id}/ics`).set(as(user.token));
+    expect(ics.text).toContain('URL:https://meet.google.com/abc-defg-hij');
+
+    // Removing it, and a link given when scheduling
+    await request(app).patch(`/api/admin/appointments/${id}`).set(as(instructor.token)).send({ meetingUrl: '' }).expect(200);
+    const second = await request(app)
+      .post(`/api/admin/users/${user.id}/appointments`)
+      .set(as(instructor.token))
+      .send({ startsAt: new Date(startsAt.getTime() + 24 * H).toISOString(), meetingUrl: 'https://meet.google.com/xyz' })
+      .expect(201);
+    expect(second.body.appointment.meetingUrl).toBe('https://meet.google.com/xyz');
+  });
+});

@@ -303,6 +303,8 @@ export const appointments = pgTable(
     /** Time zone it was scheduled in (for the 8:00 reminder and texts). */
     timeZone: varchar('time_zone', { length: 64 }).notNull().default('Europe/Madrid'),
     location: varchar('location', { length: 200 }),
+    /** Video call link (e.g. Google Meet), can be added until the appointment ends. */
+    meetingUrl: varchar('meeting_url', { length: 500 }),
     notes: text('notes'),
     status: appointmentStatusEnum('status').notNull().default('SCHEDULED'),
     /** Reminders already sent (or skipped because their moment had passed when scheduling). */

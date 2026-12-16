@@ -7,6 +7,7 @@ export interface IcsEvent {
   summary: string;
   description?: string | null;
   location?: string | null;
+  url?: string | null;
   cancelled?: boolean;
   sequence?: number;
   updated: Date;
@@ -57,6 +58,7 @@ export function buildCalendar(name: string, events: IcsEvent[], now = new Date()
       `SUMMARY:${escape(e.summary)}`,
       ...(e.description ? [`DESCRIPTION:${escape(e.description)}`] : []),
       ...(e.location ? [`LOCATION:${escape(e.location)}`] : []),
+      ...(e.url ? [`URL:${e.url}`] : []),
       `STATUS:${e.cancelled ? 'CANCELLED' : 'CONFIRMED'}`,
       'END:VEVENT',
     );
