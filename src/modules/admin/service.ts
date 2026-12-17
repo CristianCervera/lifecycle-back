@@ -2,7 +2,7 @@ import { and, asc, count, desc, eq, gte, inArray, isNull, ne, sql, type SQL } fr
 import { alias } from 'drizzle-orm/pg-core';
 import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
-import { observations, users, type Locale, type Role, type User } from '../../db/schema.js';
+import { messages, observations, users, type Locale, type Role, type User } from '../../db/schema.js';
 import { buildCycles, type ObservationInput } from '../../domain/billings.js';
 import { addDays, todayIso } from '../../domain/dates.js';
 import { accountCreatedEmail } from '../../emails/templates.js';
@@ -17,7 +17,7 @@ import { unreadFromUsers } from '../chat/service.js';
 import { pendingConsents } from '../consent/service.js';
 import { revokeTokens } from '../tokens.js';
 import { hashPassword } from '../../lib/security.js';
-import { toPublicUser } from '../users.js';
+import { avatarPath, toPublicUser } from '../users.js';
 
 /*
  * Permissions
@@ -319,4 +319,74 @@ export async function claimUser(actorId: string, email: string) {
     });
   }
   return (await findUserById(user.id))!;
+}
+
+/**
+ * Inbox of a staff member: one entry per conversation (linked accounts share one), with its
+ * people, last message and unread count. Instructors see every person they accompany (so they
+ * can start a conversation); a superadmin only the conversations that already have messages.
+ * Newest activity first, conversations without messages at the end (alphabetically).
+ */
+export async function listConversations(actorId: string) {
+  const actor = await getActor(actorId);
+  const rows = await db
+    .select()
+    .from(users)
+    .where(and(scope(actor), eq(users.role, 'USER')))
+    .orderBy(asc(users.firstName), asc(users.lastName));
+  const chartOf = await chartUserIds(rows.map((u) => u.id));
+
+  const groups = new Map<string, User[]>();
+  for (const u of rows) {
+    const owner = chartOf.get(u.id) ?? u.id;
+    groups.set(owner, [...(groups.get(owner) ?? []), u]);
+  }
+  const ids = [...groups.keys()];
+  const [unread, last] = await Promise.all([unreadFromUsers(ids), lastMessages(ids)]);
+
+  const sender = (id: string | null) => (id ? rows.find((u) => u.id === id) : undefined);
+  return ids
+    .map((id) => {
+      // The chart owner first, then their linked account
+      const people = groups.get(id)!.sort((a, b) => Number(b.id === id) - Number(a.id === id));
+      const m = last.get(id);
+      return {
+        /** Conversation key (the shared chart's owner). */
+        id,
+        /** Person to open: whose page and chat endpoints are used. */
+        userId: people[0]!.id,
+        people: people.map((u) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName, avatarPath: avatarPath(u), status: u.status })),
+        unread: unread.get(id) ?? 0,
+        lastMessage: m
+          ? {
+              body: m.body.length > 140 ? `${m.body.slice(0, 137)}…` : m.body,
+              createdAt: m.createdAt,
+              mine: m.senderId === actor.id,
+              /** Written by one of the users (null when written by staff). */
+              fromUser: sender(m.senderId)?.firstName ?? null,
+            }
+          : null,
+      };
+    })
+    .filter((c) => actor.role !== 'SUPERADMIN' || c.lastMessage)
+    .sort((a, b) =>
+      a.lastMessage && b.lastMessage
+        ? b.lastMessage.createdAt.getTime() - a.lastMessage.createdAt.getTime()
+        : a.lastMessage
+          ? -1
+          : b.lastMessage
+            ? 1
+            : 0,
+    );
+}
+
+/** Latest message of each conversation. */
+async function lastMessages(conversationIds: string[]) {
+  if (conversationIds.length === 0) return new Map<string, typeof messages.$inferSelect>();
+  const rows = await db
+    .selectDistinctOn([messages.userId])
+    .from(messages)
+    .where(inArray(messages.userId, conversationIds))
+    .orderBy(messages.userId, desc(messages.createdAt));
+  return new Map(rows.map((m) => [m.userId, m]));
 }

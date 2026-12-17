@@ -24,7 +24,7 @@ describe('chat between a user and their instructor', () => {
     await request(app).post('/api/push/subscriptions').set(as(instructor.token)).send({ endpoint, keys: { p256dh: 'p', auth: 'a' } });
     await request(app).post('/api/chat').set(as(user.token)).send({ body: '  Hoy he notado algo distinto  ' }).expect(201);
     await new Promise((r) => setTimeout(r, 50));
-    expect(pushes.find((p) => p.target.endpoint === endpoint)?.payload).toMatchObject({ body: 'Hoy he notado algo distinto', url: `/admin/users/${user.id}` });
+    expect(pushes.find((p) => p.target.endpoint === endpoint)?.payload).toMatchObject({ body: 'Hoy he notado algo distinto', url: `/admin/messages/${user.id}` });
 
     // Instructor side: counters and conversation
     expect((await request(app).get('/api/admin/chat/unread').set(as(instructor.token))).body.total).toBe(1);
@@ -71,5 +71,43 @@ describe('chat between a user and their instructor', () => {
     expect(conv.body.instructor).toBeNull();
     const res = await request(app).post('/api/chat').set(as(accept.body.accessToken)).send({ body: 'hola' });
     expect(res.body.error.code).toBe('NO_INSTRUCTOR');
+  });
+
+  it('the instructor inbox lists every person, linked accounts together, newest first', async () => {
+    const instructor = await createAdmin();
+    const other = await createAdmin();
+    const sa = await createSuperadmin();
+    const quiet = await createActiveUser(instructor.token);
+    const ana = await createActiveUser(instructor.token);
+    const luis = await createActiveUser(instructor.token);
+    const bea = await createActiveUser(instructor.token);
+    await createActiveUser(other.token);
+
+    // Ana and Luis share Ana's chart (one conversation)
+    await request(app).post('/api/couple/requests').set(as(ana.token)).send({ email: luis.email });
+    const incoming = await request(app).get('/api/couple').set(as(luis.token));
+    await request(app).post(`/api/couple/requests/${incoming.body.incoming[0].id}/accept`).set(as(luis.token)).expect(200);
+
+    await request(app).post('/api/chat').set(as(luis.token)).send({ body: 'Hola desde Luis' }).expect(201);
+    await new Promise((r) => setTimeout(r, 5));
+    await request(app).post(`/api/admin/users/${bea.id}/chat`).set(as(instructor.token)).send({ body: 'x'.repeat(200) }).expect(201);
+
+    const { body } = await request(app).get('/api/admin/chat/conversations').set(as(instructor.token)).expect(200);
+    expect(body.conversations).toHaveLength(3);
+    const [first, second, third] = body.conversations;
+    expect(first).toMatchObject({ id: bea.id, userId: bea.id, unread: 0, lastMessage: { mine: true, fromUser: null } });
+    expect(first.lastMessage.body.length).toBe(138);
+    expect(second).toMatchObject({ id: ana.id, userId: ana.id, unread: 1, lastMessage: { body: 'Hola desde Luis', mine: false, fromUser: 'Lucía' } });
+    expect(second.people.map((p: { id: string }) => p.id)).toEqual([ana.id, luis.id]);
+    expect(third).toMatchObject({ id: quiet.id, unread: 0, lastMessage: null });
+
+    // Other instructors see none of these; a superadmin only the ones with messages
+    const others = await request(app).get('/api/admin/chat/conversations').set(as(other.token));
+    expect(others.body.conversations.map((c: { id: string }) => c.id)).not.toContain(ana.id);
+    const bySuper = await request(app).get('/api/admin/chat/conversations').set(as(sa.token));
+    const ids = bySuper.body.conversations.map((c: { id: string }) => c.id);
+    expect(ids).toEqual(expect.arrayContaining([ana.id, bea.id]));
+    expect(ids).not.toContain(quiet.id);
+    await request(app).get('/api/admin/chat/conversations').set(as(ana.token)).expect(403);
   });
 });

@@ -73,7 +73,7 @@ export async function sendMessage(conversationUserId: string, from: User, body: 
   const members = await chartMembers(conversationUserId);
   const recipients = [...members, owner?.adminId].filter((id): id is string => !!id && id !== from.id);
   for (const recipientId of new Set(recipients)) {
-    const url = members.includes(recipientId) ? '/messages' : `/admin/users/${conversationUserId}`;
+    const url = members.includes(recipientId) ? '/messages' : `/admin/messages/${conversationUserId}`;
     void sendToUser(recipientId, { title: `${from.firstName} ${from.lastName}`.trim(), body: preview(text), url, tag: `chat-${conversationUserId}` }).catch(
       (err) => console.error('🔔 Chat push failed:', err),
     );

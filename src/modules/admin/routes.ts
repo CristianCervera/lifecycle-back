@@ -251,6 +251,11 @@ adminRouter.delete('/chat/:messageId', async (req, res) => {
   res.status(204).end();
 });
 
+/** Inbox: every conversation of the staff member with its last message. */
+adminRouter.get('/chat/conversations', async (req, res) => {
+  res.json({ conversations: await admin.listConversations(authId(req)) });
+});
+
 adminRouter.get('/chat/unread', async (req, res) => {
   const me = await findUserById(authId(req));
   chat.assertStaff(me);
