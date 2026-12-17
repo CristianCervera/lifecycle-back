@@ -47,6 +47,13 @@ const timestamps = {
     .$onUpdate(() => new Date()),
 };
 
+/** Binary column (PDF files, profile photos). */
+const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
+  dataType: () => 'bytea',
+  fromDriver: (value) => Buffer.from(value),
+  toDriver: (value) => value,
+});
+
 export const users = pgTable(
   'users',
   {
@@ -63,14 +70,31 @@ export const users = pgTable(
     lastLoginAt: timestamp('last_login_at', { withTimezone: true }),
     /** Secret of the private calendar feed (.ics) to subscribe from the phone's calendar. */
     calendarToken: varchar('calendar_token', { length: 64 }),
+    /** Random id of the current profile photo (changes on every upload; its URL is unguessable). */
+    avatarToken: varchar('avatar_token', { length: 64 }),
+    /** When the person accepted the terms, the privacy policy and the processing of their health data (sign-up). */
+    termsAcceptedAt: timestamp('terms_accepted_at', { withTimezone: true }),
+    /** Version (date) of the legal texts that were accepted. */
+    termsVersion: varchar('terms_version', { length: 20 }),
     ...timestamps,
   },
   (t) => [
     uniqueIndex('users_email_unique').on(sql`lower(${t.email})`),
     index('users_admin_idx').on(t.adminId),
     uniqueIndex('users_calendar_token_unique').on(t.calendarToken),
+    uniqueIndex('users_avatar_token_unique').on(t.avatarToken),
   ],
 );
+
+/** Profile photo (kept apart so user queries never load the image bytes). */
+export const avatars = pgTable('avatars', {
+  userId: uuid('user_id')
+    .primaryKey()
+    .references(() => users.id, { onDelete: 'cascade' }),
+  mimeType: varchar('mime_type', { length: 20 }).notNull(),
+  data: bytea('data').notNull(),
+  ...timestamps,
+});
 
 export const tokens = pgTable(
   'tokens',
@@ -241,12 +265,6 @@ export const messages = pgTable(
 );
 export type Message = typeof messages.$inferSelect;
 
-/** Binary column (PDF files). */
-const bytea = customType<{ data: Buffer; driverData: Buffer | Uint8Array }>({
-  dataType: () => 'bytea',
-  fromDriver: (value) => Buffer.from(value),
-  toDriver: (value) => value,
-});
 
 export const consentStatusEnum = pgEnum('consent_status', ['PENDING', 'SIGNED']);
 

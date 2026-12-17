@@ -1,3 +1,4 @@
+import { avatarPath } from '../users.js';
 import { Router } from 'express';
 import { z } from 'zod';
 import { notFound } from '../../lib/errors.js';
@@ -20,7 +21,7 @@ chatRouter.get('/', async (req, res) => {
   const owner = conversation === me.id ? me : await findUserById(conversation);
   const instructor = owner ? await chat.instructorOf(owner) : null;
   res.json({
-    instructor: instructor ? { id: instructor.id, firstName: instructor.firstName, lastName: instructor.lastName } : null,
+    instructor: instructor ? { id: instructor.id, firstName: instructor.firstName, lastName: instructor.lastName, avatarPath: avatarPath(instructor) } : null,
     messages: await chat.listMessages(conversation, me.id),
   });
 });

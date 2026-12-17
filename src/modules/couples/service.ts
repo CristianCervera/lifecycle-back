@@ -1,3 +1,4 @@
+import { avatarPath } from '../users.js';
 import { and, eq, inArray, or } from 'drizzle-orm';
 import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
@@ -37,7 +38,7 @@ export async function chartUserIds(userIds: string[]): Promise<Map<string, strin
   return map;
 }
 
-const person = (u: User) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email });
+const person = (u: User) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName, email: u.email, avatarPath: avatarPath(u) });
 
 async function describe(c: Couple, viewerId: string) {
   const otherId = c.requesterId === viewerId ? c.partnerId : c.requesterId;

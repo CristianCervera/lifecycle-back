@@ -134,6 +134,20 @@
       "when": 1797437137810,
       "tag": "0018_appointment_staff_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797489149562,
+      "tag": "0019_avatars",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797489369923,
+      "tag": "0020_terms_acceptance",
+      "breakpoints": true
     }
   ]
 }

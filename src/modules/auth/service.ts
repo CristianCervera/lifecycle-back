@@ -11,6 +11,9 @@ import { toPublicUser } from '../users.js';
 
 const DAY = 86_400_000;
 
+/** Date of the current terms and privacy policy (must match the app's legal pages). */
+export const LEGAL_VERSION = '2026-12-17';
+
 export async function findUserByEmail(email: string) {
   const [user] = await db.select().from(users).where(sql`lower(${users.email}) = ${email.toLowerCase()}`);
   return user;
@@ -79,6 +82,8 @@ export async function register(data: { email: string; password: string; firstNam
       role: 'USER',
       status: 'ACTIVE',
       lastLoginAt: new Date(),
+      termsAcceptedAt: new Date(),
+      termsVersion: LEGAL_VERSION,
     })
     .returning();
   return createSession(user!);
@@ -158,6 +163,8 @@ export async function exportOwnData(userId: string) {
   return {
     exportedAt: new Date().toISOString(),
     profile: toPublicUser(user),
+    /** Acceptance of the terms, privacy policy and health data processing (sign-up). */
+    legal: { termsAcceptedAt: user.termsAcceptedAt, termsVersion: user.termsVersion },
     observations: obs.map(({ userId: _u, id: _i, ...o }) => o),
     messages: fb.map(({ userId: _u, ...m }) => ({ ...m, mine: m.senderId === userId })),
     /** The signed PDFs can be downloaded from the app; here, their metadata. */

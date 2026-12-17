@@ -17,7 +17,7 @@ import { bipSchema, cyclesQuerySchema, rangeSchema } from '../observations/route
 import { getBip, setBip } from '../observations/charting.js';
 import { chartPdf, exportQuerySchema } from '../observations/export.js';
 import { email, isoDate, locale, name, password, uuid } from '../schemas.js';
-import { toPublicUser } from '../users.js';
+import { avatarPath, toPublicUser } from '../users.js';
 import * as admin from './service.js';
 
 export const adminRouter = Router();
@@ -63,7 +63,7 @@ adminRouter.get('/users/:id', async (req, res) => {
   const instructor = user.adminId ? await findUserById(user.adminId) : undefined;
   res.json({
     user: toPublicUser(user),
-    instructor: instructor ? { id: instructor.id, firstName: instructor.firstName, lastName: instructor.lastName } : null,
+    instructor: instructor ? { id: instructor.id, firstName: instructor.firstName, lastName: instructor.lastName, avatarPath: avatarPath(instructor) } : null,
     linkedAccount: await partnerOf(user.id),
   });
 });

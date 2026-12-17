@@ -6,6 +6,7 @@ import { corsOrigins, env } from './config/env.js';
 import { errorHandler, notFoundHandler } from './middleware/error.js';
 import { adminRouter } from './modules/admin/routes.js';
 import { authRouter } from './modules/auth/routes.js';
+import { avatarsRouter, myAvatarRouter } from './modules/avatars/routes.js';
 import { chatRouter } from './modules/chat/routes.js';
 import { chartingRouter, cyclesRouter, observationsRouter } from './modules/observations/routes.js';
 import { internalRouter, pushRouter, remindersRouter } from './modules/reminders/routes.js';
@@ -25,7 +26,9 @@ export function createApp() {
   app.get('/api/health', (_req, res) => {
     res.json({ status: 'ok' });
   });
+  app.use('/api/auth/me/avatar', myAvatarRouter);
   app.use('/api/auth', authRouter);
+  app.use('/api/avatars', avatarsRouter);
   app.use('/api/observations', observationsRouter);
   app.use('/api/cycles', cyclesRouter);
   app.use('/api/charting', chartingRouter);

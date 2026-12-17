@@ -1,3 +1,4 @@
+import { avatarPath } from '../users.js';
 import { and, asc, eq, gt, gte, inArray, isNull, lt, ne, or, type SQL } from 'drizzle-orm';
 import { env } from '../../config/env.js';
 import { db } from '../../db/client.js';
@@ -14,7 +15,7 @@ import { sendToUser } from '../reminders/service.js';
 const MINUTE = 60_000;
 const endOf = (a: Pick<Appointment, 'startsAt' | 'durationMinutes'>) => new Date(a.startsAt.getTime() + a.durationMinutes * MINUTE);
 const fullName = (u: Pick<User, 'firstName' | 'lastName'>) => `${u.firstName} ${u.lastName}`.trim();
-const person = (u: User) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName });
+const person = (u: User) => ({ id: u.id, firstName: u.firstName, lastName: u.lastName, avatarPath: avatarPath(u) });
 
 /** «Lucía Martín y Marcos Ruiz» for linked accounts. */
 async function membersOf(ownerId: string) {

@@ -50,7 +50,15 @@ export const authRouter = Router();
 
 authRouter.post('/register', signupLimiter, limiter, async (req, res) => {
   const body = parse(
-    z.object({ email, password, firstName: name, lastName: z.string().trim().max(100).optional(), locale: locale.default('es') }),
+    z.object({
+      email,
+      password,
+      firstName: name,
+      lastName: z.string().trim().max(100).optional(),
+      locale: locale.default('es'),
+      // Explicit consent (GDPR art. 7 and 9): terms, privacy policy and health data
+      acceptTerms: z.literal(true, { errorMap: () => ({ message: 'TERMS_REQUIRED' }) }),
+    }),
     req.body,
   );
   const session = await auth.register(body);

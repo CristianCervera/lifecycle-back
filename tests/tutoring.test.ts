@@ -9,7 +9,7 @@ let n = 0;
 
 async function register(firstName = 'Nuria') {
   const email = `self${++n}-${Date.now()}@test.dev`;
-  const res = await request(app).post('/api/auth/register').send({ email, password: 'Secreta123', firstName }).expect(201);
+  const res = await request(app).post('/api/auth/register').send({ email, password: 'Secreta123', firstName, acceptTerms: true }).expect(201);
   return { email, id: res.body.user.id as string, token: res.body.accessToken as string };
 }
 
